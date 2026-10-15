@@ -38,7 +38,8 @@ in
         corner_radius_scale = 1.15;
         launcher = { app_grid = false; sort_by_usage = true; };
         panel.transparency_mode = "soft";
-        screenshot.directory = "${config.home.homeDirectory}/Images/Captures";
+        greeter_sync.auto_sync = true; # écran de connexion aux couleurs de la saison
+        screenshot.directory ="${config.home.homeDirectory}/Images/Captures";
       };
 
       # Pas de thèmes générés par Noctalia pour les autres applis : Stylix s'en charge

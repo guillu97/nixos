@@ -29,13 +29,17 @@
   console.keyMap = "fr";
   services.xserver.xkb.layout = "fr";
 
-  # ---------- Bureau : Hyprland (configuré par Claude via home.nix) + KDE Plasma en secours ----------
+  # ---------- Bureau : Hyprland (configuré dans home/bureau) + KDE Plasma en secours ----------
   programs.hyprland.enable = true;
   programs.hyprland.xwayland.enable = true;
   services.desktopManager.plasma6.enable = true; # session de secours, à choisir sur l'écran de connexion
-  services.displayManager.sddm = {
+  # Écran de connexion : Noctalia Greeter (greetd). Il reprend le fond et les couleurs de Noctalia,
+  # donc la saison, à chaque changement (shell.greeter_sync.auto_sync dans home/bureau/shell.nix).
+  services.displayManager.noctalia-greeter = {
     enable = true;
-    wayland.enable = true;
+    passwordlessSyncUsers = [ "neyqoh" ]; # synchro de l'apparence sans mot de passe (rien d'autre)
+    cursorTheme = { package = pkgs.bibata-cursors; name = "Bibata-Modern-Ice"; };
+    settings.keyboard.layout = "fr";
   };
   services.displayManager.defaultSession = "hyprland";
   environment.sessionVariables = {
@@ -145,6 +149,8 @@
 
   # ---------- Paquets système ----------
   environment.systemPackages = with pkgs; [
+    # Le greeter lit les sessions dans XDG_DATA_DIRS : y exposer toutes les sessions (Plasma de secours, Steam…)
+    config.services.displayManager.sessionData.desktops
     git
     vim
     curl

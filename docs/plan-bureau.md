@@ -1,7 +1,7 @@
 # Plan de personnalisation du bureau (Hyprland, déclaratif)
 
 Objectif : un bureau très soigné, **entièrement décrit dans ce dépôt** (une machine neuve = `nixos-rebuild switch` et tout revient à l'identique).
-**Décidé le 16/10/2026 : thème « forêt des saisons »** (inspiré des fonds Solus) : 4 fonds forêt 4K générés (`theme/foret.mjs`), 4 palettes (`theme/saisons.nix`), bascule automatique à chaque équinoxe/solstice. Faites : phases 0, 1, 3 (Noctalia : barre, lanceur, notifications, OSD, fond) et 4 (verrouillage/veille par Noctalia, pas hyprlock). Phase 2 commencée.
+**Décidé le 16/10/2026 : thème « forêt des saisons »** (inspiré des fonds Solus) : 4 fonds forêt 4K générés (`theme/foret.mjs`), 4 palettes (`theme/saisons.nix`), bascule automatique à chaque équinoxe/solstice. Faites : phases 0, 1, 3, 6 (ghostty + kitty, starship, outils), écran de connexion (phase 5) (Noctalia : barre, lanceur, notifications, OSD, fond) et 4 (verrouillage/veille par Noctalia, pas hyprlock). Phase 2 commencée.
 
 Écran actuel : 1 × HDMI-A-1 1920×1080 @ 60 Hz, RTX 5060.
 
@@ -30,7 +30,7 @@ Objectif : un bureau très soigné, **entièrement décrit dans ce dépôt** (un
 | Palette | ~~Catppuccin Mocha~~ → **4 palettes de saison** (fait) · Rosé Pine · Tokyo Night · Kanagawa · Everforest · générée depuis le fond d'écran |
 | « Shell » (barre, notifs, lanceur, OSD, centre de contrôle) | **Noctalia** (Quickshell, module Home Manager avec réglages déclaratifs) · DankMaterialShell (Material 3, très complet, réglages surtout via son interface) · Waybar + mako + fuzzel thémés par Stylix (le plus léger, le moins spectaculaire) |
 | Terminal | **kitty** (déjà là) · ghostty |
-| Écran de connexion | **SDDM + thème `sddm-astronaut`** (garde Plasma en secours) · greetd + tuigreet (minimal) |
+| Écran de connexion | ~~SDDM~~ → **Noctalia Greeter** (fait : reprend fond et couleurs de la saison via `greeter_sync`) |
 
 Disponibles dans le nixpkgs épinglé (vérifié le 15/10/2026) : quickshell 0.3.2, noctalia-shell 4.7.7 (module HM `programs.noctalia…`),
 dms-shell 1.6.3 (module NixOS `programs.dms-shell`), matugen, hyprlock, hypridle, hyprpolkitagent, swww/awww, walker, vicinae,
@@ -73,7 +73,7 @@ Ne pas activer la génération de couleurs depuis le fond d'écran à l'exécuti
   (Sunshine/Moonlight et Wake-on-LAN : une session Moonlight ne doit jamais être coupée) ; inhibition pendant la lecture vidéo/jeu.
 
 ### 5. Écran de connexion et démarrage (système, `configuration.nix`) — à confirmer avant `switch`
-- SDDM thème `sddm-astronaut` (variante assortie, fond du dépôt).
+- **Fait** : Noctalia Greeter (greetd) à la place de SDDM, synchronisé avec Noctalia (fond et couleurs de la saison).
 - GRUB (BIOS legacy) : thème via Stylix (`stylix.targets.grub`), résolution 1920×1080.
 - Option : Plymouth (écran de démarrage animé). Touche au démarrage + NVIDIA → testé en dernier, avec rollback prêt.
 
