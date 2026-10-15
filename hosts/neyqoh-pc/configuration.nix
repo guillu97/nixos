@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 {
   # ---------- Démarrage ----------
@@ -151,6 +151,8 @@
   environment.systemPackages = with pkgs; [
     # Le greeter lit les sessions dans XDG_DATA_DIRS : y exposer toutes les sessions (Plasma de secours, Steam…)
     config.services.displayManager.sessionData.desktops
+    # Session « Hyprland (uwsm-managed) » masquée : UWSM n'est pas utilisé (la session classique suffit)
+    (lib.hiPrio (writeTextDir "share/wayland-sessions/hyprland-uwsm.desktop" "[Desktop Entry]\nName=Hyprland (uwsm-managed)\nType=Application\nExec=false\nHidden=true\nNoDisplay=true\n"))
     git
     vim
     curl

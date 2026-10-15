@@ -23,7 +23,7 @@ Le dépôt se trouve dans `~/nixos` (copie de travail, suivie par git). Depuis c
 - Couleurs, polices, curseur, fond : `theme/` (Stylix, ne pas coder de couleur en dur : `config.lib.stylix.colors` et `config.bureau.accent`). Fenêtres et raccourcis : `home/bureau/hyprland.nix`. Plan complet : `docs/plan-bureau.md`.
 - Saisons : hiver = config de base, printemps/été/automne = spécialisations Home Manager. `saison` (auto selon la date) ou `saison automne` pour essayer ; `saisonForcee` dans `theme/default.nix` pour figer.
 - Boucle de travail : modifier → `nixos-rebuild build` → `switch` → capture avec `grim /tmp/ecran.png` → lire l'image pour vérifier le rendu.
-  Pour itérer vite sans rebuild : tester une option avec `hyprctl keyword …` (à reporter ensuite dans les fichiers `.nix`, sinon perdu).
+  Hyprland est configuré **en Lua** (`configType = "lua"`, le format .conf disparaît en 0.57) : API dans `$(Hyprland)/share/hypr/stubs/hl.meta.lua`. Toujours valider avant switch : `Hyprland --verify-config -c <hyprland.lua généré>` (attrapent clés et champs inconnus). Session UWSM non utilisée (masquée).
 - Session de secours : KDE Plasma 6, à choisir sur l'écran de connexion (Noctalia Greeter, via greetd) si Hyprland ne démarre pas. En dernier recours : Ctrl+Alt+F2, connexion en console, `sudo nixos-rebuild switch --rollback`.
 - Terminaux : ghostty (SUPER+Entrée) et kitty (SUPER+MAJ+Entrée), invite starship : `home/bureau/terminal.nix`. Barre, lanceur, verrouillage : Noctalia, `home/bureau/shell.nix`.
 - NVIDIA : variables d'environnement dans `configuration.nix` ; en cas d'écran noir ou de plantage, tester d'abord ces variables.
