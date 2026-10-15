@@ -1,7 +1,7 @@
 # Plan de personnalisation du bureau (Hyprland, déclaratif)
 
 Objectif : un bureau très soigné, **entièrement décrit dans ce dépôt** (une machine neuve = `nixos-rebuild switch` et tout revient à l'identique).
-**Décidé le 16/10/2026 : thème « forêt des saisons »** (inspiré des fonds Solus) : 4 fonds forêt 4K générés (`theme/foret.mjs`), 4 palettes (`theme/saisons.nix`), bascule automatique à chaque équinoxe/solstice. Les phases 0 et 1 sont faites, la phase 2 est commencée.
+**Décidé le 16/10/2026 : thème « forêt des saisons »** (inspiré des fonds Solus) : 4 fonds forêt 4K générés (`theme/foret.mjs`), 4 palettes (`theme/saisons.nix`), bascule automatique à chaque équinoxe/solstice. Faites : phases 0, 1, 3 (Noctalia : barre, lanceur, notifications, OSD, fond) et 4 (verrouillage/veille par Noctalia, pas hyprlock). Phase 2 commencée.
 
 Écran actuel : 1 × HDMI-A-1 1920×1080 @ 60 Hz, RTX 5060.
 
