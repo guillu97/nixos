@@ -13,7 +13,6 @@ in
     settings = {
       "$mod" = "SUPER";
       monitor = ",preferred,auto,1";
-      exec-once = [ "waybar" ];
       input.kb_layout = "fr";
 
       general = {
@@ -73,7 +72,12 @@ in
 
       bind = [
         "$mod, Return, exec, kitty"
-        "$mod, D, exec, fuzzel"
+        "$mod, D, exec, noctalia msg panel-toggle launcher"
+        "$mod, N, exec, noctalia msg panel-toggle control-center"
+        "$mod, X, exec, noctalia msg panel-toggle session"
+        "$mod, C, exec, noctalia msg panel-toggle clipboard"
+        "$mod, L, exec, noctalia msg session lock"
+        "ALT, Tab, exec, noctalia msg window-switcher"
         "$mod, E, exec, nautilus"
         "$mod, Q, killactive"
         "$mod, F, fullscreen"
@@ -87,7 +91,8 @@ in
         "$mod, right, movefocus, r"
         "$mod, up, movefocus, u"
         "$mod, down, movefocus, d"
-        ", Print, exec, grim -g \"$(slurp)\" - | wl-copy"
+        ", Print, exec, noctalia msg screenshot-region"
+        "SHIFT, Print, exec, noctalia msg screenshot-fullscreen"
       ]
       # SUPER + 1..9/0 : aller à l'espace ; SUPER + MAJ + chiffre : y envoyer la fenêtre (touches AZERTY)
       ++ lib.concatLists (lib.imap1 (i: touche: [
@@ -96,11 +101,11 @@ in
       ]) [ "ampersand" "eacute" "quotedbl" "apostrophe" "parenleft" "minus" "egrave" "underscore" "ccedilla" "agrave" ]);
 
       binde = [
-        ", XF86AudioRaiseVolume, exec, wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"
-        ", XF86AudioLowerVolume, exec, wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"
+        ", XF86AudioRaiseVolume, exec, noctalia msg volume-up"
+        ", XF86AudioLowerVolume, exec, noctalia msg volume-down"
       ];
       bindl = [
-        ", XF86AudioMute, exec, wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"
+        ", XF86AudioMute, exec, noctalia msg volume-mute"
         ", XF86AudioPlay, exec, playerctl play-pause"
         ", XF86AudioNext, exec, playerctl next"
         ", XF86AudioPrev, exec, playerctl previous"
@@ -112,9 +117,6 @@ in
     };
   };
 
-  programs.waybar.enable = true;
   programs.kitty.enable = true;
-  programs.fuzzel.enable = true;
-  services.mako.enable = true;
-  services.hyprpaper.enable = true;
+  imports = [ ./shell.nix ];
 }
