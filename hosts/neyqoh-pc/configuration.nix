@@ -113,10 +113,8 @@
   };
 
   # ---------- Services ----------
-  services.ollama = {
-    enable = true;
-    package = pkgs.ollama-cuda;
-  };
+  # Ollama (IA locale) retiré : la compilation CUDA est très longue. À remettre plus tard :
+  # services.ollama = { enable = true; package = pkgs.ollama-cuda; };
   virtualisation.docker.enable = true;
   hardware.nvidia-container-toolkit.enable = true;
   services.printing = {

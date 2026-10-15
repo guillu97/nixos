@@ -118,7 +118,7 @@
     flameshot
 
     # --- Bureautique / utilitaires ---
-    libreoffice-fresh
+    libreoffice
     onlyoffice-desktopeditors
     kdePackages.okular
     pdfarranger
