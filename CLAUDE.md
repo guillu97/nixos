@@ -1,0 +1,40 @@
+# NixOS — PC fixe de Guillaume (`neyqoh-pc`)
+
+Réponses en français, directes et concises. Ce dépôt décrit **tout le système** : modifier les fichiers, jamais installer à la main.
+Contexte matériel et historique de la migration Windows : `/mnt/ssd/Migration/CLAUDE.md` et `applications_linux.md`.
+
+## Structure
+- `flake.nix` — entrée unique (nixpkgs unstable + Home Manager)
+- `hosts/neyqoh-pc/configuration.nix` — système : COSMIC, NVIDIA RTX 5060 (pilote open), Steam, Sunshine, Tailscale, Wake-on-LAN, Ollama…
+- `hosts/neyqoh-pc/disques.nix` — montages NTFS (`/mnt/ssd`, `/mnt/donnees`, `/mnt/jeux`)
+- `hosts/neyqoh-pc/hardware-configuration.nix` — généré à l'installation, ne pas éditer à la main
+- `home.nix` — applications et dotfiles de l'utilisateur `neyqoh`
+
+## Commandes
+Le dépôt se trouve dans `~/nixos` (copie de travail, suivie par git). Depuis ce dossier :
+- Valider sans appliquer : `nix flake check` puis `nixos-rebuild build --flake .#neyqoh-pc`
+- Appliquer : `sudo nixos-rebuild switch --flake .#neyqoh-pc`
+- Tester sans rendre permanent : `sudo nixos-rebuild test --flake .#neyqoh-pc`
+- Mettre à jour : `nix flake update` puis rebuild
+- Retour arrière : `sudo nixos-rebuild switch --rollback` (ou choisir une génération au démarrage)
+
+## Personnalisation du bureau (Hyprland)
+- Tout se règle dans `home.nix` (`wayland.windowManager.hyprland.settings`, `programs.waybar`, `programs.kitty`, `services.mako`, thème GTK/Qt).
+- Boucle de travail : modifier → `nixos-rebuild build` → `switch` → capture avec `grim /tmp/ecran.png` → lire l'image pour vérifier le rendu.
+  Pour itérer vite sans rebuild : éditer `~/.config/hypr/hyprland.conf` en test puis `hyprctl reload` (à reporter ensuite dans `home.nix`, sinon écrasé).
+- Session de secours : KDE Plasma 6, à choisir sur l'écran de connexion (SDDM) si Hyprland ne démarre pas.
+- NVIDIA : variables d'environnement dans `configuration.nix` ; en cas d'écran noir ou de plantage, tester d'abord ces variables.
+
+## Règles
+- **sudo** : l'utilisateur tape le mot de passe, Claude ne le saisit jamais. Ouvrir un onglet de terminal, y lancer `sudo -v`, puis réutiliser cet onglet (cache ~15 min).
+- Toujours faire un `build` réussi avant un `switch`. Un `switch` qui touche NVIDIA, le noyau ou le démarrage : prévenir et demander avant.
+- Après chaque changement validé : `git add -A && git commit`. Ne jamais committer de secrets (clés, tokens, mots de passe Wi-Fi).
+- `system.stateVersion` et `home.stateVersion` ne changent jamais.
+- Ne jamais formater, monter ou toucher les disques NTFS autrement que via `disques.nix` : `/mnt/ssd` contient la sauvegarde `Migration/`.
+- Logiciel propriétaire : `allowUnfree` est activé globalement.
+
+## Particularités matérielles
+- Ethernet `eno1` (Intel I218-V, MAC `AC:9E:17:83:4C:CA`) : Wake-on-LAN par règle udev, uniquement par câble.
+- Wi-Fi USB TP-Link TX10UB (RTL8851BU) : pilote du noyau ≥ 6.17 (`boot.kernelPackages = linuxPackages_latest`).
+- Sunshine sans écran branché : prévoir un faux écran HDMI sur la RTX 5060 (voir `Migration/CLAUDE.md` §5d).
+- Bloquants connus sous Linux : Riot Vanguard (LoL/TFT/2XKO), cTrader + robots cAlgo, Avast VPN → portable Windows.

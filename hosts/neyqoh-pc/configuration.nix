@@ -1,0 +1,145 @@
+{ config, pkgs, ... }:
+
+{
+  # ---------- Démarrage ----------
+  # Le PC démarre en BIOS legacy (pas d'UEFI) : GRUB sur le SSD Samsung (chemin stable, pas /dev/sdX)
+  boot.loader.grub = {
+    enable = true;
+    device = "/dev/disk/by-id/ata-Samsung_SSD_850_EVO_250GB_S3R0NF0JB03798Y";
+    fsIdentifier = "provided"; # requis pour les sous-volumes btrfs
+    configurationLimit = 10;
+  };
+  # Noyau récent : pilote Wi-Fi RTL8851BU (TP-Link TX10UB) inclus à partir de 6.17
+  boot.kernelPackages = pkgs.linuxPackages_latest;
+
+  # ---------- Réseau ----------
+  networking.hostName = "neyqoh-pc";
+  networking.networkmanager.enable = true;
+  services.tailscale.enable = true;
+  networking.firewall.trustedInterfaces = [ "tailscale0" ];
+
+  # Wake-on-LAN (Intel I218-V, MAC AC:9E:17:83:4C:CA) : magic packet, à chaque apparition de l'interface
+  services.udev.extraRules = ''
+    ACTION=="add", SUBSYSTEM=="net", NAME=="eno1", RUN+="${pkgs.ethtool}/bin/ethtool -s eno1 wol g"
+  '';
+
+  # ---------- Région ----------
+  time.timeZone = "Europe/Paris";
+  i18n.defaultLocale = "fr_FR.UTF-8";
+  console.keyMap = "fr";
+  services.xserver.xkb.layout = "fr";
+
+  # ---------- Bureau : Hyprland (configuré par Claude via home.nix) + KDE Plasma en secours ----------
+  programs.hyprland.enable = true;
+  programs.hyprland.xwayland.enable = true;
+  services.desktopManager.plasma6.enable = true; # session de secours, à choisir sur l'écran de connexion
+  services.displayManager.sddm = {
+    enable = true;
+    wayland.enable = true;
+  };
+  services.displayManager.defaultSession = "hyprland";
+  environment.sessionVariables = {
+    NIXOS_OZONE_WL = "1"; # applis Electron/Chromium en Wayland natif
+    LIBVA_DRIVER_NAME = "nvidia";
+    __GLX_VENDOR_LIBRARY_NAME = "nvidia";
+  };
+  xdg.portal.enable = true;
+  security.polkit.enable = true;
+  services.pipewire = {
+    enable = true;
+    alsa.enable = true;
+    alsa.support32Bit = true;
+    pulse.enable = true;
+  };
+  security.rtkit.enable = true;
+  hardware.bluetooth.enable = true;
+
+  # ---------- NVIDIA RTX 5060 (Blackwell : pilote « open » obligatoire) ----------
+  services.xserver.videoDrivers = [ "nvidia" ];
+  hardware.graphics = {
+    enable = true;
+    enable32Bit = true;
+  };
+  hardware.nvidia = {
+    open = true;
+    modesetting.enable = true;
+    nvidiaSettings = true;
+    package = config.boot.kernelPackages.nvidiaPackages.stable;
+  };
+
+  # ---------- Utilisateur ----------
+  users.users.neyqoh = {
+    isNormalUser = true;
+    description = "Guillaume";
+    extraGroups = [ "wheel" "networkmanager" "video" "input" "lp" "scanner" "docker" ];
+  };
+
+  # ---------- Nix ----------
+  nix.settings = {
+    experimental-features = [ "nix-command" "flakes" ];
+    auto-optimise-store = true;
+  };
+  nix.gc = {
+    automatic = true;
+    dates = "weekly";
+    options = "--delete-older-than 30d";
+  };
+  # Claude Code, Steam, Discord, VS Code, REAPER, Spotify, Chrome, ngrok… sont propriétaires
+  nixpkgs.config.allowUnfree = true;
+
+  # Exécuter les binaires génériques (outils téléchargés, AppImage…)
+  programs.nix-ld.enable = true;
+  services.flatpak.enable = true;
+  programs.appimage = {
+    enable = true;
+    binfmt = true;
+  };
+
+  # ---------- Jeux ----------
+  programs.steam = {
+    enable = true;
+    remotePlay.openFirewall = true;
+    gamescopeSession.enable = true;
+    extraCompatPackages = [ pkgs.proton-ge-bin ];
+  };
+  programs.gamemode.enable = true;
+
+  # Streaming : Sunshine (serveur) ; l'écran virtuel = faux écran HDMI branché sur la RTX 5060
+  services.sunshine = {
+    enable = true;
+    autoStart = true;
+    capSysAdmin = true; # capture KMS
+    openFirewall = true;
+  };
+
+  # ---------- Services ----------
+  services.ollama = {
+    enable = true;
+    package = pkgs.ollama-cuda;
+  };
+  virtualisation.docker.enable = true;
+  hardware.nvidia-container-toolkit.enable = true;
+  services.printing = {
+    enable = true;
+    drivers = [ pkgs.hplip ];
+  };
+  hardware.logitech.wireless.enable = true; # Solaar (récepteurs Bolt/Unifying)
+  programs.kdeconnect.enable = true;
+  services.openssh.enable = false;
+
+  # ---------- Paquets système ----------
+  environment.systemPackages = with pkgs; [
+    git
+    vim
+    curl
+    wget
+    pciutils
+    usbutils
+    ethtool
+    ntfs3g
+    nvtopPackages.nvidia
+  ];
+
+  # Ne jamais changer après l'installation : version de NixOS de la première installation
+  system.stateVersion = "26.05";
+}
