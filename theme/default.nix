@@ -52,6 +52,7 @@ in
       sizes = { applications = 11; desktop = 11; terminal = 12; popups = 11; };
     };
     cursor = { package = pkgs.bibata-cursors; name = "Bibata-Modern-Ice"; size = 24; };
+    icons = { enable = true; package = saisons.hiver.icones; dark = "Papirus-Dark"; light = "Papirus-Light"; };
     opacity.terminal = 0.92;
     targets.grub.enable = false; # écran de démarrage : phase 5 du plan
   };
@@ -64,6 +65,7 @@ in
       configuration = {
         stylix.base16Scheme = lib.mkForce s.schema;
         stylix.image = lib.mkForce s.fond;
+        stylix.icons.package = lib.mkForce s.icones;
         bureau.accent = lib.mkForce s.accent;
       };
     }) (removeAttrs saisons [ "hiver" ]);

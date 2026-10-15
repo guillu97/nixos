@@ -10,15 +10,19 @@ let
     rsvg-convert fond.svg -o $out
   '';
 
-  saison = nom: accent: schema: {
+  # Icônes Papirus avec des dossiers à la couleur de la saison
+  icones = couleur: pkgs.papirus-icon-theme.override { color = couleur; };
+
+  saison = nom: accent: dossiers: schema: {
     inherit nom accent;
     fond = fond nom;
+    icones = icones dossiers;
     schema = schema // { scheme = "Forêt — ${nom}"; author = "neyqoh"; };
   };
 in
 {
   # Givre : bleus froids, neige
-  hiver = saison "hiver" "8fb8e8" {
+  hiver = saison "hiver" "8fb8e8" "nordic" {
     base00 = "1a2029"; base01 = "232b36"; base02 = "2e3946"; base03 = "4b5a6b";
     base04 = "8a9bb0"; base05 = "d8e1eb"; base06 = "e8eef4"; base07 = "f4f7fa";
     base08 = "e0838f"; base09 = "e8a87c"; base0A = "e9cf8f"; base0B = "a8cfa0";
@@ -26,7 +30,7 @@ in
   };
 
   # Mousse et fleurs de cerisier
-  printemps = saison "printemps" "f0a6c8" {
+  printemps = saison "printemps" "f0a6c8" "pink" {
     base00 = "1b221f"; base01 = "232c28"; base02 = "2f3a34"; base03 = "4f6157";
     base04 = "93a89b"; base05 = "dfe8df"; base06 = "eef2ea"; base07 = "f7f9f3";
     base08 = "e88a9e"; base09 = "eba67e"; base0A = "e6d38a"; base0B = "9fd08a";
@@ -34,7 +38,7 @@ in
   };
 
   # Sous-bois et lumière dorée
-  ete = saison "ete" "e8c46a" {
+  ete = saison "ete" "e8c46a" "yellow" {
     base00 = "1c2119"; base01 = "252c21"; base02 = "303a2b"; base03 = "556349";
     base04 = "9aa889"; base05 = "e6e0c8"; base06 = "f0ead4"; base07 = "f8f4e6";
     base08 = "e67e6e"; base09 = "e69a5c"; base0A = "e8c46a"; base0B = "a7c080";
@@ -42,7 +46,7 @@ in
   };
 
   # Braises et feuilles mortes
-  automne = saison "automne" "e8883e" {
+  automne = saison "automne" "e8883e" "deeporange" {
     base00 = "211917"; base01 = "2b211e"; base02 = "382b26"; base03 = "5e4a40";
     base04 = "a8907f"; base05 = "ecdccb"; base06 = "f4e8da"; base07 = "faf3ea";
     base08 = "e0604a"; base09 = "e8883e"; base0A = "e8b54a"; base0B = "b5b860";

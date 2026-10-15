@@ -164,6 +164,9 @@
     nvtopPackages.nvidia
   ];
 
+  # Bureau : réglages propres à cette machine (le reste du bureau est commun, voir home/ et theme/)
+  home-manager.users.neyqoh.bureau.ville = "Fontenay-aux-Roses, France";
+
   # Ne jamais changer après l'installation : version de NixOS de la première installation
   system.stateVersion = "26.05";
 }

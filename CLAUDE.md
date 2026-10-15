@@ -25,6 +25,7 @@ Le dépôt se trouve dans `~/nixos` (copie de travail, suivie par git). Depuis c
 - Boucle de travail : modifier → `nixos-rebuild build` → `switch` → capture avec `grim /tmp/ecran.png` → lire l'image pour vérifier le rendu.
   Hyprland est configuré **en Lua** (`configType = "lua"`, le format .conf disparaît en 0.57) : API dans `$(Hyprland)/share/hypr/stubs/hl.meta.lua`. Toujours valider avant switch : `Hyprland --verify-config -c <hyprland.lua généré>` (attrapent clés et champs inconnus). Session UWSM non utilisée (masquée).
 - Session de secours : KDE Plasma 6, à choisir sur l'écran de connexion (Noctalia Greeter, via greetd) si Hyprland ne démarre pas. En dernier recours : Ctrl+Alt+F2, connexion en console, `sudo nixos-rebuild switch --rollback`.
+- Réglages par machine (portable, autre PC) : `home-manager.users.neyqoh.bureau.*` dans `hosts/<machine>/` (ex. `bureau.ville` pour la météo ; null = position donnée ponctuellement dans Noctalia, gardée sur la machine).
 - Terminaux : ghostty (SUPER+Entrée) et kitty (SUPER+MAJ+Entrée), invite starship : `home/bureau/terminal.nix`. Barre, lanceur, verrouillage : Noctalia, `home/bureau/shell.nix`.
 - NVIDIA : variables d'environnement dans `configuration.nix` ; en cas d'écran noir ou de plantage, tester d'abord ces variables.
 

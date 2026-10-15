@@ -62,7 +62,7 @@ in
         capsule_opacity = 0.85;
         shadow = true;
         start = [ "saison" "workspaces" "active_window" ];
-        center = [ "date" "clock" ];
+        center = [ "date" "clock" "weather" ];
         end = [ "media" "tray" "notifications" "clipboard" "network" "bluetooth" "volume" "control-center" "session" ];
       };
 
@@ -101,7 +101,13 @@ in
         lock-and-suspend.enabled = false;
       };
 
-      weather.enabled = false; # à activer avec une ville dans location.address
+      # Météo (Open-Meteo) avec effets animés (neige, pluie…) sur le bureau.
+      # Position : ville de la machine (bureau.ville, réglée dans hosts/<machine>/) ; sinon, à donner
+      # ponctuellement dans Noctalia (Paramètres → Lieu, ou localisation auto par IP), gardé sur la machine.
+      weather = { enabled = true; effects = true; unit = "metric"; };
+      location = {
+        auto_locate = false; # pas d'envoi de l'adresse IP par défaut
+      } // lib.optionalAttrs (config.bureau.ville != null) { address = config.bureau.ville; };
     };
   };
 }

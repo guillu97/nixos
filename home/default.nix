@@ -65,7 +65,6 @@
     brightnessctl
     pavucontrol
     nautilus
-    papirus-icon-theme
 
     # --- Dev ---
     claude-code
