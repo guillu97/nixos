@@ -1,6 +1,8 @@
 { pkgs, ... }:
 
 {
+  imports = [ ./bureau/hyprland.nix ];
+
   home.username = "neyqoh";
   home.homeDirectory = "/home/neyqoh";
   home.stateVersion = "26.05";
@@ -51,69 +53,19 @@
     Install.WantedBy = [ "default.target" ];
   };
 
-  # ---------- Bureau Hyprland : le fichier à modifier pour personnaliser ----------
-  wayland.windowManager.hyprland = {
-    # stateVersion 26.05 => Lua par défaut ; nos settings sont au format hyprlang
-    configType = "hyprlang";
-    enable = true;
-    settings = {
-      "$mod" = "SUPER";
-      monitor = ",preferred,auto,1";
-      exec-once = [ "waybar" "mako" "hyprpaper" ];
-      input.kb_layout = "fr";
-      general = {
-        gaps_in = 6;
-        gaps_out = 12;
-        border_size = 2;
-        "col.active_border" = "rgba(89b4faff) rgba(cba6f7ff) 45deg";
-        "col.inactive_border" = "rgba(313244ff)";
-        layout = "dwindle";
-      };
-      decoration = {
-        rounding = 12;
-        blur = {
-          enabled = true;
-          size = 6;
-          passes = 3;
-        };
-        shadow.enabled = true;
-      };
-      animations.enabled = true;
-      bind = [
-        "$mod, Return, exec, kitty"
-        "$mod, D, exec, fuzzel"
-        "$mod, Q, killactive"
-        "$mod, F, fullscreen"
-        "$mod, V, togglefloating"
-        "$mod SHIFT, E, exit"
-        ", Print, exec, grim -g \"$(slurp)\" - | wl-copy"
-      ];
-      bindm = [
-        "$mod, mouse:272, movewindow"
-        "$mod, mouse:273, resizewindow"
-      ];
-    };
-  };
-  programs.waybar.enable = true;
-  programs.kitty.enable = true;
-  services.mako.enable = true;
-  services.hyprpaper.enable = true;
-
   home.packages = with pkgs; [
     # --- Bureau Hyprland ---
     fuzzel
     grim
     slurp
     wl-clipboard
+    playerctl
     hyprlock
     hyprpicker
     brightnessctl
     pavucontrol
     nautilus
-    nerd-fonts.jetbrains-mono
-    inter
     papirus-icon-theme
-    catppuccin-gtk
 
     # --- Dev ---
     claude-code

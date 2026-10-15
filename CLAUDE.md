@@ -8,7 +8,8 @@ Contexte matériel et historique de la migration Windows : `/mnt/ssd/Migration/C
 - `hosts/neyqoh-pc/configuration.nix` — système : Hyprland + Plasma (secours), NVIDIA RTX 5060 (pilote open), Steam, Sunshine, Tailscale, Wake-on-LAN…
 - `hosts/neyqoh-pc/disques.nix` — montages NTFS (`/mnt/ssd`, `/mnt/donnees`, `/mnt/jeux`)
 - `hosts/neyqoh-pc/hardware-configuration.nix` — généré à l'installation, ne pas éditer à la main
-- `home.nix` — applications et dotfiles de l'utilisateur `neyqoh`
+- `home/default.nix` — applications et dotfiles de l'utilisateur `neyqoh` ; `home/bureau/` — modules du bureau (Hyprland…)
+- `theme/` — thème « forêt des saisons » : Stylix, 4 palettes (`saisons.nix`), fonds 4K dessinés par `foret.mjs` au build, commande `saison`
 
 ## Commandes
 Le dépôt se trouve dans `~/nixos` (copie de travail, suivie par git). Depuis ce dossier :
@@ -19,9 +20,10 @@ Le dépôt se trouve dans `~/nixos` (copie de travail, suivie par git). Depuis c
 - Retour arrière : `sudo nixos-rebuild switch --rollback` (ou choisir une génération au démarrage)
 
 ## Personnalisation du bureau (Hyprland)
-- Tout se règle dans `home.nix` (`wayland.windowManager.hyprland.settings`, `programs.waybar`, `programs.kitty`, `services.mako`, thème GTK/Qt).
+- Couleurs, polices, curseur, fond : `theme/` (Stylix, ne pas coder de couleur en dur : `config.lib.stylix.colors` et `config.bureau.accent`). Fenêtres et raccourcis : `home/bureau/hyprland.nix`. Plan complet : `docs/plan-bureau.md`.
+- Saisons : hiver = config de base, printemps/été/automne = spécialisations Home Manager. `saison` (auto selon la date) ou `saison automne` pour essayer ; `saisonForcee` dans `theme/default.nix` pour figer.
 - Boucle de travail : modifier → `nixos-rebuild build` → `switch` → capture avec `grim /tmp/ecran.png` → lire l'image pour vérifier le rendu.
-  Pour itérer vite sans rebuild : éditer `~/.config/hypr/hyprland.conf` en test puis `hyprctl reload` (à reporter ensuite dans `home.nix`, sinon écrasé).
+  Pour itérer vite sans rebuild : tester une option avec `hyprctl keyword …` (à reporter ensuite dans les fichiers `.nix`, sinon perdu).
 - Session de secours : KDE Plasma 6, à choisir sur l'écran de connexion (SDDM) si Hyprland ne démarre pas.
 - NVIDIA : variables d'environnement dans `configuration.nix` ; en cas d'écran noir ou de plantage, tester d'abord ces variables.
 

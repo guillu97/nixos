@@ -1,6 +1,8 @@
 # Plan de personnalisation du bureau (Hyprland, déclaratif)
 
 Objectif : un bureau très soigné, **entièrement décrit dans ce dépôt** (une machine neuve = `nixos-rebuild switch` et tout revient à l'identique).
+**Décidé le 16/10/2026 : thème « forêt des saisons »** (inspiré des fonds Solus) : 4 fonds forêt 4K générés (`theme/foret.mjs`), 4 palettes (`theme/saisons.nix`), bascule automatique à chaque équinoxe/solstice. Les phases 0 et 1 sont faites, la phase 2 est commencée.
+
 Écran actuel : 1 × HDMI-A-1 1920×1080 @ 60 Hz, RTX 5060.
 
 ## Principes
@@ -25,7 +27,7 @@ Objectif : un bureau très soigné, **entièrement décrit dans ce dépôt** (un
 ## Choix à faire (proposition en gras)
 | Sujet | Options |
 |---|---|
-| Palette | **Catppuccin Mocha** (déjà amorcée) · Rosé Pine · Tokyo Night · Kanagawa · Everforest · générée depuis le fond d'écran |
+| Palette | ~~Catppuccin Mocha~~ → **4 palettes de saison** (fait) · Rosé Pine · Tokyo Night · Kanagawa · Everforest · générée depuis le fond d'écran |
 | « Shell » (barre, notifs, lanceur, OSD, centre de contrôle) | **Noctalia** (Quickshell, module Home Manager avec réglages déclaratifs) · DankMaterialShell (Material 3, très complet, réglages surtout via son interface) · Waybar + mako + fuzzel thémés par Stylix (le plus léger, le moins spectaculaire) |
 | Terminal | **kitty** (déjà là) · ghostty |
 | Écran de connexion | **SDDM + thème `sddm-astronaut`** (garde Plasma en secours) · greetd + tuigreet (minimal) |
