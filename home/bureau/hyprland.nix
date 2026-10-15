@@ -65,13 +65,29 @@ in
         preserve_split = true;
       };
 
+      # Règles (syntaxe Hyprland ≥ 0.53 : « match:… , effet on »)
+      windowrule = [
+        # Jeux : plein écran net, sans flou ni transparence, tearing autorisé (latence minimale)
+        "match:class ^(steam_app_.*|gamescope|.*\\.exe)$, immediate on, no_blur on, opaque on"
+        "match:class ^(steam)$, no_blur on"
+        # Petits utilitaires flottants et centrés
+        "match:class ^(org.pulseaudio.pavucontrol|org.rncbc.qpwgraph|blueman-manager|nm-connection-editor|solaar)$, float on, center on, size 960 640"
+        "match:title ^(Picture-in-Picture|Picture in picture)$, float on, pin on, keep_aspect_ratio on"
+        "match:title ^(Ouvrir un fichier|Enregistrer sous|Open File|Save As).*$, float on, center on"
+      ];
+      # Flou derrière la barre et les panneaux Noctalia
+      layerrule = [ "match:namespace ^(noctalia-(bar|panel|launcher|notification|osd).*)$, blur on, ignore_alpha 0.3" ];
+      # Tearing pour les règles « immediate » ci-dessus
+      general.allow_tearing = true;
+
       misc = {
         disable_hyprland_logo = true;
         disable_splash_rendering = true;
       };
 
       bind = [
-        "$mod, Return, exec, kitty"
+        "$mod, Return, exec, ghostty"
+        "$mod SHIFT, Return, exec, kitty"
         "$mod, D, exec, noctalia msg panel-toggle launcher"
         "$mod, N, exec, noctalia msg panel-toggle control-center"
         "$mod, X, exec, noctalia msg panel-toggle session"
@@ -117,6 +133,5 @@ in
     };
   };
 
-  programs.kitty.enable = true;
-  imports = [ ./shell.nix ];
+  imports = [ ./shell.nix ./terminal.nix ];
 }

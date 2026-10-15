@@ -69,7 +69,6 @@
 
     # --- Dev ---
     claude-code
-    ghostty
     nodejs
     fnm
     uv
