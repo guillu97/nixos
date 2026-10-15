@@ -14,6 +14,10 @@ let
   }.${config.bureau.accent} or "trees";
 in
 {
+  # Le fond d'écran est dessiné par Noctalia (transitions) : pas de hyprpaper en double
+  stylix.targets.hyprpaper.enable = lib.mkForce false;
+  services.hyprpaper.enable = lib.mkForce false;
+
   programs.noctalia = {
     enable = true;
     systemd.enable = true;
