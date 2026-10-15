@@ -5,7 +5,7 @@ Contexte matériel et historique de la migration Windows : `/mnt/ssd/Migration/C
 
 ## Structure
 - `flake.nix` — entrée unique (nixpkgs unstable + Home Manager)
-- `hosts/neyqoh-pc/configuration.nix` — système : COSMIC, NVIDIA RTX 5060 (pilote open), Steam, Sunshine, Tailscale, Wake-on-LAN, Ollama…
+- `hosts/neyqoh-pc/configuration.nix` — système : Hyprland + Plasma (secours), NVIDIA RTX 5060 (pilote open), Steam, Sunshine, Tailscale, Wake-on-LAN…
 - `hosts/neyqoh-pc/disques.nix` — montages NTFS (`/mnt/ssd`, `/mnt/donnees`, `/mnt/jeux`)
 - `hosts/neyqoh-pc/hardware-configuration.nix` — généré à l'installation, ne pas éditer à la main
 - `home.nix` — applications et dotfiles de l'utilisateur `neyqoh`

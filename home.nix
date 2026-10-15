@@ -7,14 +7,54 @@
 
   programs.git = {
     enable = true;
-    # L'identité (user.name / user.email) vient de ~/.gitconfig restauré depuis la sauvegarde :
-    # à copier ici une fois vérifiée.
+    settings.user = {
+      name = "guillu97";
+      email = "guillaume.farge@efrei.net";
+    };
   };
   programs.gh.enable = true;
   programs.bash.enable = true;
 
+  # Dossiers utilisateur en français (Vidéos, Téléchargements…), créés au besoin
+  xdg.userDirs = {
+    enable = true;
+    createDirectories = true;
+  };
+
+  # VS Code : réglages repris de Windows (settings.json est géré ici, plus dans l'appli)
+  programs.vscode = {
+    enable = true;
+    profiles.default.userSettings = {
+      "github.copilot.nextEditSuggestions.enabled" = true;
+      "[rust]"."editor.defaultFormatter" = "rust-lang.rust-analyzer";
+      "git.autofetch" = true;
+      "claudeCode.preferredLocation" = "panel";
+    };
+  };
+
+  # OneDrive : montage rclone à l'ouverture de session.
+  # Prérequis, une fois à la main (le jeton est un secret) : `rclone config` -> remote « onedrive ».
+  systemd.user.services.rclone-onedrive = {
+    Unit = {
+      Description = "OneDrive (rclone mount)";
+      After = [ "network-online.target" ];
+      ConditionPathExists = "%h/.config/rclone/rclone.conf";
+    };
+    Service = {
+      Type = "notify";
+      ExecStartPre = "${pkgs.coreutils}/bin/mkdir -p %h/OneDrive";
+      ExecStart = "${pkgs.rclone}/bin/rclone mount onedrive: %h/OneDrive --vfs-cache-mode full";
+      ExecStop = "/run/wrappers/bin/fusermount3 -u %h/OneDrive";
+      Restart = "on-failure";
+      RestartSec = 30;
+    };
+    Install.WantedBy = [ "default.target" ];
+  };
+
   # ---------- Bureau Hyprland : le fichier à modifier pour personnaliser ----------
   wayland.windowManager.hyprland = {
+    # stateVersion 26.05 => Lua par défaut ; nos settings sont au format hyprlang
+    configType = "hyprlang";
     enable = true;
     settings = {
       "$mod" = "SUPER";
@@ -77,7 +117,6 @@
 
     # --- Dev ---
     claude-code
-    vscode
     ghostty
     nodejs
     fnm
@@ -129,6 +168,7 @@
     solaar
     piper
     p7zip
+    ledger-live-desktop
     unrar
     simple-scan
   ];

@@ -110,6 +110,23 @@
     autoStart = true;
     capSysAdmin = true; # capture KMS
     openFirewall = true;
+    # Réglages repris de Windows (sans adapter_name). Gérés ici : l'interface web ne peut plus les changer.
+    settings = {
+      encoder = "nvenc";
+      locale = "fr";
+      min_threads = 4;
+      nvenc_h264_cavlc = "enabled";
+      nvenc_preset = 1;
+    };
+    applications.apps = [
+      { name = "Desktop"; image-path = "desktop.png"; }
+      {
+        name = "Steam Big Picture";
+        image-path = "steam.png";
+        detached = [ "setsid steam steam://open/bigpicture" ];
+        prep-cmd = [ { do = ""; undo = "setsid steam steam://close/bigpicture"; } ];
+      }
+    ];
   };
 
   # ---------- Services ----------
@@ -123,6 +140,7 @@
   };
   hardware.logitech.wireless.enable = true; # Solaar (récepteurs Bolt/Unifying)
   programs.kdeconnect.enable = true;
+  hardware.ledger.enable = true; # règles udev pour Ledger Live
   services.openssh.enable = false;
 
   # ---------- Paquets système ----------
