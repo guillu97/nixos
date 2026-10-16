@@ -7,7 +7,7 @@
 { config, lib, pkgs, ... }:
 
 let
-  saisons = import ./saisons.nix { inherit pkgs; };
+  saisons = import ./saisons.nix { inherit pkgs lib; };
 
   # Mettre une saison ici (ex. "automne") pour la garder toute l'année ; null = suit le calendrier.
   saisonForcee = null;
@@ -58,8 +58,10 @@ in
   };
 
   home-manager.users.neyqoh = {
-    imports = [ ./accent.nix ];
+    imports = [ ./accent.nix ./moments.nix ];
     bureau.accent = lib.mkDefault saisons.hiver.accent;
+    bureau.fonds = lib.mkDefault saisons.hiver.fonds;
+    bureau.heures = lib.mkDefault saisons.hiver.heures;
 
     specialisation = lib.mapAttrs (_: s: {
       configuration = {
@@ -67,6 +69,8 @@ in
         stylix.image = lib.mkForce s.fond;
         stylix.icons.package = lib.mkForce s.icones;
         bureau.accent = lib.mkForce s.accent;
+        bureau.fonds = lib.mkForce s.fonds;
+        bureau.heures = lib.mkForce s.heures;
       };
     }) (removeAttrs saisons [ "hiver" ]);
   };

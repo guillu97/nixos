@@ -101,6 +101,14 @@ in
         lock-and-suspend.enabled = false;
       };
 
+      # Lumière nocturne : écran plus chaud du coucher au lever du soleil (calculés pour la position
+      # de la météo). Bouton « Lumière nocturne » dans le centre de contrôle pour la couper (jeux, photo).
+      nightlight = {
+        enabled = true;
+        temperature_day = 6500;
+        temperature_night = 4000;
+      };
+
       # Météo (Open-Meteo) avec effets animés (neige, pluie…) sur le bureau.
       # Position : ville de la machine (bureau.ville, réglée dans hosts/<machine>/) ; sinon, à donner
       # ponctuellement dans Noctalia (Paramètres → Lieu, ou localisation auto par IP), gardé sur la machine.

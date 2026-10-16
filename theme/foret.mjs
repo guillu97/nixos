@@ -1,10 +1,11 @@
-// Fond d'écran « forêt dans la brume », une variante par saison (inspiré des fonds Solus).
-// Usage : node foret.mjs <hiver|printemps|ete|automne> [largeur] [hauteur] > fond.svg
-// Déterministe (graine fixe) : la même saison donne toujours la même image.
+// Fond d'écran « forêt dans la brume » par saison et moment de la journée (inspiré des fonds Solus).
+// Usage : node foret.mjs <hiver|printemps|ete|automne> [aube|jour|soir|nuit] [largeur] [hauteur] > fond.svg
+// Déterministe (graine fixe par saison) : la même forêt à tous les moments, seule la lumière change.
 
 const saison = process.argv[2] ?? "hiver";
-const W = Number(process.argv[3] ?? 3840);
-const H = Number(process.argv[4] ?? 2160);
+const moment = process.argv[3] ?? "jour";
+const W = Number(process.argv[4] ?? 3840);
+const H = Number(process.argv[5] ?? 2160);
 const k = W / 3840; // échelle
 
 // ---------- Palettes par saison ----------
@@ -37,8 +38,8 @@ const SAISONS = {
     particules: "feuilles",
   },
 };
-const P = SAISONS[saison];
-if (!P) throw new Error(`saison inconnue : ${saison}`);
+const P0 = SAISONS[saison];
+if (!P0) throw new Error(`saison inconnue : ${saison}`);
 
 // ---------- Outils ----------
 let graine = 1337 + saison.length * 101;
@@ -55,6 +56,41 @@ const melange = (a, b, t) => {
   return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join("");
 };
 const f = (n) => n.toFixed(1);
+
+// ---------- Moments de la journée : même scène, autre lumière ----------
+function eclairage(P, m) {
+  if (m === "jour") return P;
+  const [c0, c1, c2, c3] = P.ciel;
+  const teinte = (couleurs, cible, t) => couleurs && couleurs.map((x) => melange(x, cible, t));
+  const neigeux = !!P.neigeArbres;
+  if (m === "aube") return { ...P,
+    ciel: [melange(c0, "#2a3350", 0.5), melange(c1, "#7d6f9a", 0.45), melange(c2, "#f2b8a0", 0.5), melange(c3, "#ffe2c4", 0.5)],
+    soleil: { x: 0.32, y: 0.46, r: 300, c: "#ffd2a8", o: 0.65 }, rayons: true, disque: "#fff0dc",
+    brume: melange(P.brume, "#f3d9cf", 0.35), proche: melange(P.proche, "#1a1424", 0.2),
+    sol: melange(P.sol, neigeux ? "#f4dcd6" : "#2a2230", neigeux ? 0.25 : 0.15),
+  };
+  if (m === "soir") return { ...P,
+    ciel: [melange(c0, "#2a1d3d", 0.6), melange(c1, "#8a4a6a", 0.55), melange(c2, "#f08a5d", 0.55), melange(c3, "#ffc27a", 0.55)],
+    soleil: { x: 0.8, y: 0.5, r: 340, c: "#ffb070", o: 0.8 }, rayons: true, disque: "#ffd9a8",
+    brume: melange(P.brume, "#e9a882", 0.45), proche: melange(P.proche, "#1a0f14", 0.35),
+    sol: melange(P.sol, neigeux ? "#e8b8a8" : "#3a2028", neigeux ? 0.35 : 0.3),
+    feuilles: teinte(P.feuilles, "#ff9a5a", 0.15),
+  };
+  if (m === "nuit") return { ...P,
+    ciel: ["#070b16", "#101a2e", "#1d2a44", melange(c3, "#33415e", 0.8)],
+    soleil: { x: 0.7, y: 0.2, r: 220, c: "#e8eefc", o: 0.35 }, rayons: false, lune: true, etoiles: true,
+    brume: melange(P.brume, "#2a3650", 0.8), proche: melange(P.proche, "#04060a", 0.6),
+    sol: melange(P.sol, neigeux ? "#2e3a52" : "#0a0f14", neigeux ? 0.7 : 0.7),
+    solOmbre: melange(P.solOmbre, "#05080d", 0.7),
+    feuilles: teinte(P.feuilles, "#101622", 0.75), nuit: true,
+  };
+  throw new Error(`moment inconnu : ${m}`);
+}
+const P = eclairage(P0, moment);
+
+// Second générateur (étoiles) : ne perturbe pas le tirage des arbres
+let graine2 = 4242;
+const alea2 = () => { graine2 = (graine2 * 1103515245 + 12345) % 2147483648; return graine2 / 2147483648; };
 
 // ---------- Arbres ----------
 function sapin(x, base, h, couleur, neige) {
@@ -119,14 +155,30 @@ out.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" vie
 <rect width="${W}" height="${H}" fill="url(#ciel)"/>
 <circle cx="${f(W * P.soleil.x)}" cy="${f(H * P.soleil.y)}" r="${f(P.soleil.r * 4 * k)}" fill="url(#soleil)"/>`);
 
-if (P.rayons) {
-  const sx = W * P.soleil.x, sy = H * P.soleil.y;
-  out.push(`<g filter="url(#flouP)">`);
-  for (let i = 0; i < 9; i++) {
-    const a = entre(-0.6, 0.6) + Math.PI / 2, da = entre(0.03, 0.07), L = H * 1.3;
-    out.push(`<polygon fill="url(#rayon)" points="${f(sx)},${f(sy)} ${f(sx + Math.cos(a - da) * L)},${f(sy + Math.sin(a - da) * L)} ${f(sx + Math.cos(a + da) * L)},${f(sy + Math.sin(a + da) * L)}"/>`);
+if (P.etoiles) {
+  out.push(`<g fill="#f2f5ff">`);
+  for (let i = 0; i < 420; i++) {
+    const p = alea2();
+    out.push(`<circle cx="${f(alea2() * W)}" cy="${f(Math.pow(alea2(), 1.6) * H * 0.6)}" r="${f((0.6 + p * p * 2.6) * k)}" opacity="${f(0.25 + 0.7 * alea2())}"/>`);
   }
   out.push(`</g>`);
+}
+if (P.disque) {
+  const r = 46 * k;
+  out.push(`<circle cx="${f(W * P.soleil.x)}" cy="${f(H * P.soleil.y)}" r="${f(r * 1.6)}" fill="${P.disque}" opacity=".35" filter="url(#flouP)"/><circle cx="${f(W * P.soleil.x)}" cy="${f(H * P.soleil.y)}" r="${f(r)}" fill="${P.disque}"/>`);
+}
+if (P.lune) {
+  const lx = W * P.soleil.x, ly = H * P.soleil.y, r = 64 * k;
+  out.push(`<circle cx="${f(lx)}" cy="${f(ly)}" r="${f(r)}" fill="#eef2fb"/><circle cx="${f(lx + r * 0.35)}" cy="${f(ly - r * 0.2)}" r="${f(r * 0.92)}" fill="#c9d3ea" opacity=".25"/>`);
+}
+{
+  // Rayons de soleil (le hasard est consommé dans tous les cas pour garder la même forêt)
+  const sx = W * P.soleil.x, sy = H * P.soleil.y, rayons = [];
+  for (let i = 0; i < 9; i++) {
+    const a = entre(-0.6, 0.6) + Math.PI / 2, da = entre(0.03, 0.07), L = H * 1.3;
+    rayons.push(`<polygon fill="url(#rayon)" points="${f(sx)},${f(sy)} ${f(sx + Math.cos(a - da) * L)},${f(sy + Math.sin(a - da) * L)} ${f(sx + Math.cos(a + da) * L)},${f(sy + Math.sin(a + da) * L)}"/>`);
+  }
+  if (P.rayons) out.push(`<g filter="url(#flouP)">`, ...rayons, `</g>`);
 }
 
 // Couches de la plus lointaine à la plus proche
@@ -168,7 +220,7 @@ for (let i = 0; i < N; i++) {
   const x = entre(0, W), y = entre(0, H), p = alea();
   if (P.particules === "neige") {
     const r = (0.8 + p * p * 5) * k;
-    out.push(`<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="#ffffff" opacity="${f(0.35 + 0.5 * p)}"${r > 3.5 * k ? ' filter="url(#flou2)"' : ""}/>`);
+    out.push(`<circle cx="${f(x)}" cy="${f(y)}" r="${f(r)}" fill="#ffffff" opacity="${f((0.35 + 0.5 * p) * (P.nuit ? 0.55 : 1))}"${r > 3.5 * k ? ' filter="url(#flou2)"' : ""}/>`);
   } else if (P.particules === "lucioles") {
     const yy = H * entre(0.55, 0.95);
     out.push(`<circle cx="${f(x)}" cy="${f(yy)}" r="${f((3 + p * 5) * k)}" fill="#ffe9a0" opacity="${f(0.5 + 0.4 * p)}" filter="url(#lueur)"/><circle cx="${f(x)}" cy="${f(yy)}" r="${f(1.5 * k)}" fill="#fffbe6"/>`);
@@ -181,7 +233,7 @@ for (let i = 0; i < N; i++) {
 out.push(`</g>`);
 
 // Vignettage léger + grain
-out.push(`<radialGradient id="vignette" cx=".5" cy=".45" r=".75"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".35"/></radialGradient>
+out.push(`<radialGradient id="vignette" cx=".5" cy=".45" r=".75"><stop offset=".6" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity="${P.nuit ? ".5" : ".35"}"/></radialGradient>
 <rect width="${W}" height="${H}" fill="url(#vignette)"/>
 <rect width="${W}" height="${H}" filter="url(#grain)"/>
 </svg>`);
