@@ -122,7 +122,6 @@
     onlyoffice-desktopeditors
     kdePackages.okular
     pdfarranger
-    gparted
     baobab
     bleachbit
     fsearch

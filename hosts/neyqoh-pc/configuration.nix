@@ -84,6 +84,55 @@ let
       $CC -static -Os -o $out/bin/acpi-s5 $src
     '';
   };
+  # pkexec lit l'écran X11 dans logind. Hyprland laisse ce champ vide,
+  # donc GParted root démarre avec DISPLAY vide. On force :0 après xhost.
+  gparted-root = pkgs.writeShellScript "gparted-root" ''
+    export DISPLAY=:0
+    export GDK_BACKEND=x11
+    unset WAYLAND_DISPLAY
+    exec ${pkgs.gparted}/bin/gparted "$@"
+  '';
+  gparted-bin = pkgs.writeShellScriptBin "gparted" ''
+    XHOST=${pkgs.xhost}/bin/xhost
+    granted=no
+    if "$XHOST" >/dev/null 2>&1; then
+      if ! "$XHOST" | grep -qi 'SI:localuser:root$'; then
+        "$XHOST" +SI:localuser:root
+        granted=yes
+      fi
+    fi
+    ${pkgs.polkit}/bin/pkexec ${gparted-root} "$@"
+    status=$?
+    if [ "$granted" = yes ]; then
+      "$XHOST" -SI:localuser:root
+    fi
+    exit $status
+  '';
+  gparted-ecran = pkgs.runCommand "gparted-ecran" { } ''
+    mkdir -p $out/bin $out/share/applications $out/share/polkit-1/actions
+    ln -s ${pkgs.gparted}/share/icons $out/share/icons
+    ln -s ${gparted-bin}/bin/gparted $out/bin/gparted
+    sed 's|^Exec=.*|Exec=${gparted-bin}/bin/gparted %f|' \
+      ${pkgs.gparted}/share/applications/gparted.desktop \
+      > $out/share/applications/gparted.desktop
+    cat > $out/share/polkit-1/actions/org.local.gparted-ecran.policy << EOF
+    <?xml version="1.0" encoding="UTF-8"?>
+    <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+    <policyconfig>
+      <action id="org.local.gparted-ecran">
+        <description>Lancer GParted</description>
+        <message>Le mot de passe est demandé pour modifier les partitions</message>
+        <defaults>
+          <allow_any>auth_admin</allow_any>
+          <allow_inactive>auth_admin</allow_inactive>
+          <allow_active>auth_admin</allow_active>
+        </defaults>
+        <annotate key="org.freedesktop.policykit.exec.path">${gparted-root}</annotate>
+        <annotate key="org.freedesktop.policykit.exec.allow_gui">false</annotate>
+      </action>
+    </policyconfig>
+    EOF
+  '';
 in
 {
   # ---------- Démarrage ----------
@@ -322,6 +371,7 @@ in
     ethtool
     ntfs3g
     nvtopPackages.nvidia
+    gparted-ecran
   ];
 
   # Bureau : réglages propres à cette machine (le reste du bureau est commun, voir home/ et theme/)
