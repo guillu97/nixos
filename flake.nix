@@ -36,7 +36,9 @@
         ({ pkgs, ... }: {
           environment.systemPackages = [
             grok-build-nix.packages.${pkgs.stdenv.hostPlatform.system}.grok
-            grok-bot.packages.${pkgs.stdenv.hostPlatform.system}.grok-bot
+            (pkgs.callPackage ./pkgs/grok-bot.nix {
+              grok-bot = grok-bot.packages.${pkgs.stdenv.hostPlatform.system}.grok-bot;
+            })
           ];
         })
         {
