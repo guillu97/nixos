@@ -9,7 +9,7 @@ Contexte matériel et historique de la migration Windows : `/mnt/ssd/Migration/C
 - `hosts/neyqoh-pc/disques.nix` — montages NTFS (`/mnt/ssd`, `/mnt/donnees`, `/mnt/jeux`)
 - `hosts/neyqoh-pc/hardware-configuration.nix` — généré à l'installation, ne pas éditer à la main
 - `home/default.nix` — applications et dotfiles de l'utilisateur `neyqoh` ; `home/bureau/` — modules du bureau (Hyprland…)
-- `theme/` — thème « forêt des saisons » : Stylix, 4 palettes (`saisons.nix`), fonds 4K dessinés par `foret.mjs` au build, commande `saison`
+- `theme/` — thème « forêt des saisons » : Stylix, 4 palettes (`saisons.nix`), photos dans `assets/wallpapers/` (aube, jour, soir, nuit), commande `saison`
 
 ## Commandes
 Le dépôt se trouve dans `~/nixos` (copie de travail, suivie par git). Depuis ce dossier :

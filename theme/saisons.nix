@@ -1,22 +1,17 @@
-# Les 4 thèmes de saison : palette base16 (sombre), couleur d'accent, icônes, et fonds forêt 4K
-# pour chaque moment de la journée (aube, jour, soir, nuit) avec les heures de passage de la saison.
-# Les fonds sont dessinés par foret.mjs au moment du build (reproductible, mis en cache par Nix).
+# Les 4 thèmes de saison : palette base16 (sombre), couleur d'accent, icônes, et fonds photo
+# (aube, jour, soir, nuit) avec les heures de passage de la saison.
+# Même forêt dans une saison : seule la lumière change. Fichiers dans assets/wallpapers/.
 { pkgs, lib }:
 
 let
-  dessiner = saison: moment: pkgs.runCommand "fond-foret-${saison}-${moment}.png" {
-    nativeBuildInputs = [ pkgs.nodejs pkgs.librsvg ];
-  } ''
-    node ${./foret.mjs} ${saison} ${moment} 3840 2160 > fond.svg
-    rsvg-convert fond.svg -o $out
-  '';
-
   # Icônes Papirus avec des dossiers à la couleur de la saison
   icones = couleur: pkgs.papirus-icon-theme.override { color = couleur; };
 
   # heures : début de l'aube, du jour, du soir et de la nuit (HHMM, heure locale, approximatif pour Paris)
   saison = nom: accent: dossiers: heures: schema:
-    let fonds = lib.genAttrs [ "aube" "jour" "soir" "nuit" ] (dessiner nom); in {
+    let fonds = lib.genAttrs [ "aube" "jour" "soir" "nuit" ] (moment:
+      ../assets/wallpapers/${nom}-${moment}.png
+    ); in {
       inherit nom accent heures fonds;
       fond = fonds.jour; # fond « de référence » (Stylix)
       icones = icones dossiers;

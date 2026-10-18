@@ -1,4 +1,4 @@
-// Fond d'écran « forêt dans la brume » par saison et moment de la journée (inspiré des fonds Solus).
+// Ancien fond « forêt dans la brume » (dessin). Le bureau utilise les photos de assets/wallpapers/.
 // Usage : node foret.mjs <hiver|printemps|ete|automne> [aube|jour|soir|nuit] [largeur] [hauteur] > fond.svg
 // Déterministe (graine fixe par saison) : la même forêt à tous les moments, seule la lumière change.
 
