@@ -140,6 +140,46 @@
         "type": "gitlab"
       }
     },
+    "grok-bot": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1792310959,
+        "narHash": "sha256-uNBmDICr1sL/xqfNhIThtuet/1ZayckS4ZNvEDXuiTI=",
+        "owner": "jordangarrison",
+        "repo": "grok-bot-flake",
+        "rev": "747d0333cc9825267acaaaa3d6df94a0fb5aaa75",
+        "type": "github"
+      },
+      "original": {
+        "owner": "jordangarrison",
+        "repo": "grok-bot-flake",
+        "type": "github"
+      }
+    },
+    "grok-build-nix": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1792185145,
+        "narHash": "sha256-umc72ZCUK0eLX+UBjcojmJLx3WUc5MVLniU4dhqAkT0=",
+        "owner": "AodhanHayter",
+        "repo": "grok-build-nix",
+        "rev": "c36435f674f7d8c1e852412c54ea2c5fe39cb933",
+        "type": "github"
+      },
+      "original": {
+        "owner": "AodhanHayter",
+        "repo": "grok-build-nix",
+        "type": "github"
+      }
+    },
     "home-manager": {
       "inputs": {
         "nixpkgs": [
@@ -203,6 +243,8 @@
     },
     "root": {
       "inputs": {
+        "grok-bot": "grok-bot",
+        "grok-build-nix": "grok-build-nix",
         "home-manager": "home-manager",
         "nixpkgs": "nixpkgs",
         "stylix": "stylix"
