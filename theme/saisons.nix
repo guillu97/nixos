@@ -1,8 +1,8 @@
 # Les 4 thèmes de saison : palette base16 (sombre), couleur d'accent, icônes, et fonds photo
 # (aube, jour, soir, nuit) avec les heures de passage de la saison.
 # Même forêt dans une saison : seule la lumière change.
-# Printemps, été, automne : photos 7680×4320 de ~/Images/upscaled_4x4, copiées ici
-# (un flake ne peut pas lire un dossier hors dépôt). Hiver : 1920×1080, absent de ce dossier.
+# Les quatre saisons : photos 7680×4320 de ~/Images/upscaled_4x4, copiées ici
+# (un flake ne peut pas lire un dossier hors dépôt).
 { pkgs, lib }:
 
 let
