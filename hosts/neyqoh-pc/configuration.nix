@@ -1,5 +1,90 @@
 { config, lib, pkgs, ... }:
 
+let
+  # Binaire statique : le ramfs d'arrêt n'a pas le linker du système.
+  # Il lit le port PM1a et le type de sommeil S5 dans les tables ACPI, puis
+  # écrit SLP_EN. Ça coupe le courant sans appeler nv_pci_shutdown.
+  acpi-s5 = pkgs.pkgsStatic.stdenv.mkDerivation {
+    name = "acpi-s5";
+    src = pkgs.writeText "acpi-s5.c" ''
+      #include <stdint.h>
+      #include <stdio.h>
+      #include <stdlib.h>
+      #include <string.h>
+      #include <unistd.h>
+      #include <sys/syscall.h>
+
+      static int xiopl(int level) { return syscall(172, level); }
+      static unsigned short inw(unsigned short port) {
+        unsigned short v;
+        __asm__ volatile("inw %1, %0" : "=a"(v) : "Nd"(port));
+        return v;
+      }
+      static void outw(unsigned short v, unsigned short port) {
+        __asm__ volatile("outw %0, %1" :: "a"(v), "Nd"(port));
+      }
+      static unsigned char *load(const char *path, size_t *n) {
+        FILE *f = fopen(path, "rb");
+        long sz;
+        unsigned char *b;
+        if (!f) return NULL;
+        if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return NULL; }
+        sz = ftell(f);
+        if (sz < 16) { fclose(f); return NULL; }
+        rewind(f);
+        b = malloc((size_t)sz);
+        if (!b || fread(b, 1, (size_t)sz, f) != (size_t)sz) { free(b); fclose(f); return NULL; }
+        fclose(f);
+        *n = (size_t)sz;
+        return b;
+      }
+      static int slp_typa(const unsigned char *b, size_t n) {
+        static const unsigned char pat[] = {0x08, 0x5f, 0x53, 0x35, 0x5f};
+        static const unsigned char root[] = {0x08, 0x5c, 0x5f, 0x53, 0x35, 0x5f};
+        size_t i;
+        for (i = 0; i + 20 < n; i++) {
+          int hit = 0;
+          if (memcmp(b + i, pat, 5) == 0) hit = 5;
+          else if (memcmp(b + i, root, 6) == 0) hit = 6;
+          if (!hit) continue;
+          for (size_t j = i + hit; j + 1 < n && j < i + hit + 24; j++) {
+            if (b[j] == 0x0a && b[j + 1] <= 7) return b[j + 1];
+          }
+        }
+        return -1;
+      }
+      int main(void) {
+        size_t fn = 0, dn = 0;
+        unsigned char *f = load("/sys/firmware/acpi/tables/FACP", &fn);
+        unsigned char *d = load("/sys/firmware/acpi/tables/DSDT", &dn);
+        uint32_t pm1a, pm1b;
+        int typ;
+        unsigned short cur, val;
+        if (!f || fn < 72 || !d) { fprintf(stderr, "acpi-s5: tables\n"); return 1; }
+        pm1a = *(uint32_t *)(f + 64);
+        pm1b = *(uint32_t *)(f + 68);
+        typ = slp_typa(d, dn);
+        if (pm1a == 0 || pm1a > 0xffff || typ < 0) {
+          fprintf(stderr, "acpi-s5: pm1a=%u typ=%d\n", pm1a, typ);
+          return 1;
+        }
+        if (xiopl(3) != 0) { perror("iopl"); return 1; }
+        sync();
+        cur = inw((unsigned short)pm1a);
+        val = (unsigned short)((cur & (unsigned short)~0x3c00) | ((typ & 7) << 10) | (1 << 13));
+        outw(val, (unsigned short)pm1a);
+        if (pm1b && pm1b <= 0xffff) outw(val, (unsigned short)pm1b);
+        sleep(5);
+        return 1;
+      }
+    '';
+    dontUnpack = true;
+    installPhase = ''
+      mkdir -p $out/bin
+      $CC -static -Os -o $out/bin/acpi-s5 $src
+    '';
+  };
+in
 {
   # ---------- Démarrage ----------
   # Le PC démarre en BIOS legacy (pas d'UEFI) : GRUB sur le SSD Samsung (chemin stable, pas /dev/sdX)
@@ -85,21 +170,15 @@
     nvidiaSettings = true;
     package = config.boot.kernelPackages.nvidiaPackages.stable;
   };
-  # Le pilote open bloque dans nv_pci_shutdown, après la fin des journaux.
-  # Le retirer du bus PCI à ce moment-là (plus aucun programme ne l'utilise)
-  # évite cet appel. Le script doit être dans le ramfs d'arrêt : /nix/store
-  # est déjà démonté quand il s'exécute.
+  # nv_pci_shutdown bloque, et retirer la carte du bus appelle le même code.
+  # Les disques sont déjà synchronisés. On entre en S5 par le registre ACPI,
+  # sans repasser par le pilote. Binaire copié dans le ramfs d'arrêt.
+  systemd.shutdownRamfs.storePaths = [ "${acpi-s5}/bin/acpi-s5" ];
   systemd.shutdownRamfs.contents."/etc/systemd/system-shutdown/nvidia-poweroff".source =
     pkgs.writeShellScript "nvidia-poweroff" ''
-      for dev in 0000:01:00.1 0000:01:00.0; do
-        d=/sys/bus/pci/devices/$dev
-        if [ -e "$d/driver/unbind" ]; then
-          echo "$dev" > "$d/driver/unbind" || true
-        fi
-        if [ -e "$d/remove" ]; then
-          echo 1 > "$d/remove" || true
-        fi
-      done
+      case "$1" in
+        poweroff|halt) exec ${acpi-s5}/bin/acpi-s5 ;;
+      esac
     '';
 
   # ---------- Utilisateur ----------
