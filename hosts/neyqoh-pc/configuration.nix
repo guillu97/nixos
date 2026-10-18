@@ -101,7 +101,8 @@ let
         granted=yes
       fi
     fi
-    ${pkgs.polkit}/bin/pkexec ${gparted-root} "$@"
+    # Le binaire du store n'est pas setuid : seul le wrapper NixOS l'est.
+    /run/wrappers/bin/pkexec ${gparted-root} "$@"
     status=$?
     if [ "$granted" = yes ]; then
       "$XHOST" -SI:localuser:root
