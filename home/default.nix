@@ -131,5 +131,16 @@
     ledger-live-desktop
     unrar
     simple-scan
+    freerdp
   ];
+
+  # Session RDP Wayland vers l'hôte distant. Identifiants demandés à la connexion.
+  xdg.desktopEntries.rdp-109 = {
+    name = "RDP 109.199.122.90";
+    comment = "Bureau à distance";
+    exec = "wlfreerdp /v:109.199.122.90 /dynamic-resolution /gfx:AVC444 +clipboard /sound";
+    icon = "network-workgroup";
+    terminal = false;
+    categories = [ "Network" "RemoteAccess" ];
+  };
 }
