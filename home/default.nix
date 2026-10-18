@@ -136,8 +136,9 @@
 
   # Session RDP Wayland vers l'hôte distant. Identifiants demandés à la connexion.
   xdg.desktopEntries.rdp-109 = {
-    name = "RDP 109.199.122.90";
-    comment = "Bureau à distance";
+    name = "Bureau distant";
+    genericName = "RDP";
+    comment = "Connexion vers 109.199.122.90";
     # Le serveur refuse NLA et TLS. Taille fixe : /dynamic-resolution et le son coupaient la session juste après la connexion.
     exec = "sdl-freerdp /v:109.199.122.90 /sec:rdp /cert:ignore /size:1920x1080 /bpp:32 +clipboard /audio-mode:2";
     icon = "network-workgroup";
