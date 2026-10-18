@@ -23,6 +23,17 @@
     createDirectories = true;
   };
 
+  # Fichiers (Nautilus) n'affiche pas les volumes système. Dolphin, si.
+  # Ces signets les mettent dans la barre latérale.
+  xdg.configFile."gtk-3.0/bookmarks" = {
+    force = true;
+    text = ''
+      file:///mnt/donnees Disque Données
+      file:///mnt/ssd SSDgames
+      file:///mnt/jeux Disque Jeux
+    '';
+  };
+
   # VS Code : réglages repris de Windows (settings.json est géré ici, plus dans l'appli)
   programs.vscode = {
     enable = true;
