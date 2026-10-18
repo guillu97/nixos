@@ -62,6 +62,7 @@
     __GLX_VENDOR_LIBRARY_NAME = "nvidia";
   };
   xdg.portal.enable = true;
+  services.gvfs.enable = true; # Fichiers (Nautilus) : volumes de disques.nix dans la barre latérale
   security.polkit.enable = true;
   services.pipewire = {
     enable = true;
