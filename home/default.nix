@@ -139,8 +139,8 @@
     name = "Bureau distant";
     genericName = "RDP";
     comment = "Connexion vers 109.199.122.90";
-    # Le serveur refuse NLA et TLS. Résolution dynamique, son et presse-papiers coupent la session tout de suite.
-    exec = "sdl-freerdp /v:109.199.122.90 /sec:rdp /cert:ignore /size:1280x720 /bpp:32 -clipboard /audio-mode:2";
+    # Le serveur refuse NLA et TLS. Résolution dynamique et son coupent la session. Le presse-papiers tient sans eux.
+    exec = "sdl-freerdp /v:109.199.122.90 /sec:rdp /cert:ignore /size:1280x720 /bpp:32 +clipboard /audio-mode:2";
     icon = "network-workgroup";
     terminal = false;
     categories = [ "Network" "RemoteAccess" ];
