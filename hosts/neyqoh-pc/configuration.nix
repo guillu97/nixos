@@ -85,17 +85,22 @@
     nvidiaSettings = true;
     package = config.boot.kernelPackages.nvidiaPackages.stable;
   };
-  # Le pilote open reste coincé dans sa coupure PCI, et le décharger aussi
-  # (modprobe -r ne revient pas, même tué). Les disques sont déjà synchronisés
-  # quand ce script tourne : on coupe l'alimentation sans repasser par le pilote.
-  systemd.shutdown.nvidia-poweroff = pkgs.writeShellScript "nvidia-poweroff" ''
-    case "$1" in
-      poweroff|halt)
-        echo 1 > /proc/sys/kernel/sysrq
-        echo o > /proc/sysrq-trigger
-        ;;
-    esac
-  '';
+  # Le pilote open bloque dans nv_pci_shutdown, après la fin des journaux.
+  # Le retirer du bus PCI à ce moment-là (plus aucun programme ne l'utilise)
+  # évite cet appel. Le script doit être dans le ramfs d'arrêt : /nix/store
+  # est déjà démonté quand il s'exécute.
+  systemd.shutdownRamfs.contents."/etc/systemd/system-shutdown/nvidia-poweroff".source =
+    pkgs.writeShellScript "nvidia-poweroff" ''
+      for dev in 0000:01:00.1 0000:01:00.0; do
+        d=/sys/bus/pci/devices/$dev
+        if [ -e "$d/driver/unbind" ]; then
+          echo "$dev" > "$d/driver/unbind" || true
+        fi
+        if [ -e "$d/remove" ]; then
+          echo 1 > "$d/remove" || true
+        fi
+      done
+    '';
 
   # ---------- Utilisateur ----------
   users.users.neyqoh = {
