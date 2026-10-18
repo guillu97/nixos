@@ -138,8 +138,8 @@
   xdg.desktopEntries.rdp-109 = {
     name = "RDP 109.199.122.90";
     comment = "Bureau à distance";
-    # Le serveur refuse NLA et TLS. /sec:rdp ouvre la fenêtre ; sdl-freerdp demande l'identifiant à l'écran.
-    exec = "sdl-freerdp /v:109.199.122.90 /sec:rdp /cert:ignore /dynamic-resolution +clipboard /sound";
+    # Le serveur refuse NLA et TLS. Taille fixe : /dynamic-resolution et le son coupaient la session juste après la connexion.
+    exec = "sdl-freerdp /v:109.199.122.90 /sec:rdp /cert:ignore /size:1920x1080 /bpp:32 +clipboard /audio-mode:2";
     icon = "network-workgroup";
     terminal = false;
     categories = [ "Network" "RemoteAccess" ];
