@@ -85,40 +85,17 @@
     nvidiaSettings = true;
     package = config.boot.kernelPackages.nvidiaPackages.stable;
   };
-  # Le pilote open reste coincé dans sa coupure PCI (écran déjà noir, ventilateurs
-  # allumés, l'ACPI n'est jamais atteint). Les journaux montrent un arrêt utilisateur
-  # complet. Décharger les modules une fois la session graphique arrêtée contourne ça.
-  systemd.services.nvidia-unload-on-shutdown = {
-    description = "Décharge NVIDIA avant l'extinction";
-    wantedBy = [ "multi-user.target" ];
-    before = [
-      "display-manager.service"
-      "sunshine.service"
-      "docker.service"
-      "shutdown.target"
-    ];
-    after = [ "umount.target" ];
-    conflicts = [ "shutdown.target" ];
-    unitConfig.DefaultDependencies = false;
-    serviceConfig = {
-      Type = "oneshot";
-      RemainAfterExit = true;
-      TimeoutStopSec = 20;
-      ExecStart = "${pkgs.coreutils}/bin/true";
-      ExecStop = pkgs.writeShellScript "nvidia-unload" ''
-        modprobe=${pkgs.kmod}/bin/modprobe
-        for _ in 1 2 3 4 5 6 7 8 9 10; do
-          if "$modprobe" -r nvidia_drm nvidia_modeset nvidia_uvm nvidia; then
-            echo "Modules NVIDIA déchargés"
-            exit 0
-          fi
-          sleep 0.5
-        done
-        echo "Modules NVIDIA encore utilisés, extinction quand même" >&2
-        exit 0
-      '';
-    };
-  };
+  # Le pilote open reste coincé dans sa coupure PCI, et le décharger aussi
+  # (modprobe -r ne revient pas, même tué). Les disques sont déjà synchronisés
+  # quand ce script tourne : on coupe l'alimentation sans repasser par le pilote.
+  systemd.shutdown.nvidia-poweroff = pkgs.writeShellScript "nvidia-poweroff" ''
+    case "$1" in
+      poweroff|halt)
+        echo 1 > /proc/sys/kernel/sysrq
+        echo o > /proc/sysrq-trigger
+        ;;
+    esac
+  '';
 
   # ---------- Utilisateur ----------
   users.users.neyqoh = {
