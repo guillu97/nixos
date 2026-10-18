@@ -40,5 +40,5 @@ Le dépôt se trouve dans `~/nixos` (copie de travail, suivie par git). Depuis c
 ## Particularités matérielles
 - Ethernet `eno1` (Intel I218-V, MAC `AC:9E:17:83:4C:CA`) : Wake-on-LAN par règle udev, uniquement par câble.
 - Wi-Fi USB TP-Link TX10UB (RTL8851BU) : pilote du noyau ≥ 6.17 (`boot.kernelPackages = linuxPackages_latest`).
-- Sunshine sans écran branché : prévoir un faux écran HDMI sur la RTX 5060 (voir `Migration/CLAUDE.md` §5d).
+- Sunshine sans écran branché : `ecran-virtuel` force l'EDID du Samsung sur HDMI-A-1 et ouvre la session tout seul (`hosts/neyqoh-pc/configuration.nix`).
 - Bloquants connus sous Linux : Riot Vanguard (LoL/TFT/2XKO), cTrader + robots cAlgo, Avast VPN → portable Windows.

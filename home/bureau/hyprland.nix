@@ -2,7 +2,7 @@
 # Référence de l'API : $(Hyprland)/share/hypr/hyprland.lua et share/hypr/stubs/hl.meta.lua.
 # Couleurs : Stylix (config.lib.stylix.colors) et accent de la saison (config.bureau.accent).
 # Vérifier un changement : Hyprland --verify-config -c ~/.config/hypr/hyprland.lua
-{ config, lib, ... }:
+{ config, lib, pkgs, ... }:
 
 let
   c = config.lib.stylix.colors;
@@ -27,6 +27,20 @@ in
 
       -- ---------- Écran, clavier ----------
       hl.monitor({ output = "", mode = "preferred", position = "auto", scale = 1 })
+      hl.monitor({ output = "HEADLESS-1", mode = "1920x1080@60", position = "0x0", scale = 1 })
+      hl.on("hyprland.start", function ()
+        hl.exec_cmd("${pkgs.writeShellScript "ecran-headless" ''
+          sleep 1
+          if [ ! -f /run/ecran-virtuel ]; then
+            exit 0
+          fi
+          if hyprctl monitors -j | grep -q '"name"'; then
+            exit 0
+          fi
+          hyprctl output create headless
+          hyprctl keyword monitor "HEADLESS-1,1920x1080@60,0x0,1"
+        ''}")
+      end)
       hl.config({ input = { kb_layout = "fr", follow_mouse = 1 } })
 
       -- ---------- Apparence ----------

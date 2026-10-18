@@ -21,6 +21,8 @@
   # Wake-on-LAN (Intel I218-V, MAC AC:9E:17:83:4C:CA) : magic packet, à chaque apparition de l'interface
   services.udev.extraRules = ''
     ACTION=="add", SUBSYSTEM=="net", NAME=="eno1", RUN+="${pkgs.ethtool}/bin/ethtool -s eno1 wol g"
+    # Écran débranché en cours de route : réessayer l'écran virtuel
+    ACTION=="change", SUBSYSTEM=="drm", TAG+="systemd", ENV{SYSTEMD_WANTS}="ecran-virtuel.service"
   '';
 
   # ---------- Région ----------
@@ -42,6 +44,18 @@
     settings.keyboard.layout = "fr";
   };
   services.displayManager.defaultSession = "hyprland";
+  # Sans écran physique, l'écran virtuel pose /run/ecran-virtuel avant greetd.
+  # La session s'ouvre alors toute seule (Sunshine démarre avec elle).
+  # Avec l'écran branché, ce script se termine et le greeter Noctalia s'affiche.
+  services.greetd.settings.initial_session = {
+    user = "neyqoh";
+    command = pkgs.writeShellScript "session-si-ecran-virtuel" ''
+      if [ -f /run/ecran-virtuel ]; then
+        exec ${config.programs.hyprland.package}/bin/start-hyprland
+      fi
+      exit 0
+    '';
+  };
   environment.sessionVariables = {
     NIXOS_OZONE_WL = "1"; # applis Electron/Chromium en Wayland natif
     LIBVA_DRIVER_NAME = "nvidia";
@@ -142,7 +156,8 @@
   };
   programs.gamemode.enable = true;
 
-  # Streaming : Sunshine (serveur) ; l'écran virtuel = faux écran HDMI branché sur la RTX 5060
+  # Streaming : Sunshine (serveur). Sans écran branché, ecran-virtuel (plus bas)
+  # présente la prise HDMI comme connectée pour que la capture KMS ait une image.
   services.sunshine = {
     enable = true;
     autoStart = true;
@@ -165,6 +180,55 @@
         prep-cmd = [ { do = ""; undo = "setsid steam steam://close/bigpicture"; } ];
       }
     ];
+  };
+
+  # Aucune sortie DRM connectée : réinjecter l'EDID du Samsung sur HDMI-A-1 et
+  # forcer la prise. Sunshine capture alors cet écran, et Moonlight peut s'y connecter.
+  systemd.services.ecran-virtuel = {
+    description = "Écran virtuel quand aucun écran n'est branché";
+    wantedBy = [ "display-manager.service" ];
+    before = [ "display-manager.service" ];
+    after = [ "systemd-udevd.service" ];
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = pkgs.writeShellScript "ecran-virtuel" ''
+        set -u
+        flag=/run/ecran-virtuel
+        edid=${./edid-s27d390.bin}
+        for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+          if ls /sys/class/drm/card*-HDMI-A-1/status >/dev/null 2>&1; then
+            break
+          fi
+          sleep 1
+        done
+        for st in /sys/class/drm/card*-*/status; do
+          [ -e "$st" ] || continue
+          if [ "$(cat "$st")" = connected ]; then
+            echo "Un écran est branché ($st)"
+            exit 0
+          fi
+        done
+        if [ ! -d /sys/kernel/debug/dri ]; then
+          mount -t debugfs none /sys/kernel/debug || true
+        fi
+        force=""
+        for d in /sys/kernel/debug/dri/*/HDMI-A-1 /sys/kernel/debug/dri/*/DP-1; do
+          if [ -e "$d/edid_override" ] && [ -e "$d/force" ]; then
+            force=$d
+            break
+          fi
+        done
+        if [ -z "$force" ]; then
+          echo "Pas de prise à forcer dans debugfs ; Hyprland créera une sortie headless" >&2
+          touch "$flag"
+          exit 0
+        fi
+        cat "$edid" > "$force/edid_override"
+        echo on > "$force/force"
+        echo "Écran virtuel sur $force"
+        touch "$flag"
+      '';
+    };
   };
 
   # ---------- Services ----------
