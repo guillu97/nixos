@@ -84,6 +84,38 @@ let
       $CC -static -Os -o $out/bin/acpi-s5 $src
     '';
   };
+  # Même idée pour le reboot : le pilote bloque dans nv_pci_shutdown.
+  # Reset via le contrôleur clavier (0x64), puis CF9 en secours.
+  hw-reboot = pkgs.pkgsStatic.stdenv.mkDerivation {
+    name = "hw-reboot";
+    src = pkgs.writeText "hw-reboot.c" ''
+      #include <stdio.h>
+      #include <unistd.h>
+      #include <sys/syscall.h>
+
+      static int xiopl(int level) { return syscall(172, level); }
+      static void outb(unsigned char v, unsigned short port) {
+        __asm__ volatile("outb %0, %1" :: "a"(v), "Nd"(port));
+      }
+      int main(void) {
+        if (xiopl(3) != 0) { perror("iopl"); return 1; }
+        sync();
+        outb(0xfe, 0x64);
+        usleep(100000);
+        outb(0x06, 0xcf9);
+        usleep(100000);
+        outb(0x0e, 0xcf9);
+        sleep(5);
+        fprintf(stderr, "hw-reboot: reset failed\n");
+        return 1;
+      }
+    '';
+    dontUnpack = true;
+    installPhase = ''
+      mkdir -p $out/bin
+      $CC -static -Os -o $out/bin/hw-reboot $src
+    '';
+  };
   # pkexec lit l'écran X11 dans logind. Hyprland laisse ce champ vide,
   # donc GParted root démarre avec DISPLAY vide. On force :0 après xhost.
   gparted-root = pkgs.writeShellScript "gparted-root" ''
@@ -221,13 +253,17 @@ in
     package = config.boot.kernelPackages.nvidiaPackages.stable;
   };
   # nv_pci_shutdown bloque, et retirer la carte du bus appelle le même code.
-  # Les disques sont déjà synchronisés. On entre en S5 par le registre ACPI,
-  # sans repasser par le pilote. Binaire copié dans le ramfs d'arrêt.
-  systemd.shutdownRamfs.storePaths = [ "${acpi-s5}/bin/acpi-s5" ];
+  # Les disques sont déjà synchronisés. Extinction : S5 via ACPI.
+  # Redémarrage : reset matériel (KBC / CF9). Binaires dans le ramfs d'arrêt.
+  systemd.shutdownRamfs.storePaths = [
+    "${acpi-s5}/bin/acpi-s5"
+    "${hw-reboot}/bin/hw-reboot"
+  ];
   systemd.shutdownRamfs.contents."/etc/systemd/system-shutdown/nvidia-poweroff".source =
     pkgs.writeShellScript "nvidia-poweroff" ''
       case "$1" in
         poweroff|halt) exec ${acpi-s5}/bin/acpi-s5 ;;
+        reboot) exec ${hw-reboot}/bin/hw-reboot ;;
       esac
     '';
 
