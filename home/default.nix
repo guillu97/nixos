@@ -1,5 +1,105 @@
 { pkgs, ... }:
 
+let
+  # FHS du lanceur. appimage-run n'a pas /lib/ld-linux.so.2 (Wine sort avec le
+  # code 70). steam-run l'a, mais pas GTK ni NSS, donc Electron ne démarre pas.
+  # multiArch pose le lien du chargeur 32 bits ; les libs graphiques restent en 64 bits.
+  xodus-run = pkgs.buildFHSEnv {
+    name = "xodus-run";
+    multiArch = true;
+    targetPkgs = pkgs: with pkgs; [
+      bash
+      coreutils
+      gtk3
+      nss
+      nspr
+      atk
+      at-spi2-atk
+      at-spi2-core
+      libxcomposite
+      pango
+      cairo
+      gdk-pixbuf
+      glib
+      zlib
+      freetype
+      fontconfig
+      alsa-lib
+      cups
+      dbus
+      expat
+      openssl
+      libx11
+      libxcb
+      udev
+      libxext
+      libxfixes
+      libxrandr
+      libxrender
+      libxi
+      libxcursor
+      libxdamage
+      libdrm
+      wayland
+      libxkbcommon
+      libgbm
+      vulkan-loader
+    ];
+    # Wine charge les polices et le chiffrement (bcrypt) en 32 et 64 bits.
+    # FreeType ouvre libharfbuzz au démarrage ; sans GnuTLS l'enregistrement du jeu échoue.
+    multiPkgs = pkgs: with pkgs; [
+      glibc
+      libGL
+      vulkan-loader
+      freetype
+      harfbuzz
+      gnutls
+    ];
+    runScript = pkgs.writeShellScript "xodus-run" ''
+      exec "$@"
+    '';
+  };
+  # Lanceur Microsoft Store. L'AppImage vit dans ~/.local (mis à jour à la main).
+  # On l'extrait : le binfmt NixOS renverrait sinon vers appimage-run.
+  xodus-nexus = pkgs.writeShellScriptBin "xodus-nexus" ''
+    export VK_DRIVER_FILES="''${VK_DRIVER_FILES:-/run/opengl-driver/share/vulkan/icd.d/nvidia_icd.json}"
+    # Le script proton du runtime commence par #!/usr/bin/env python3 et importe ctypes.
+    export PATH="${pkgs.python3}/bin:''${PATH}"
+    # Electron du lanceur refuse Wayland + Vulkan. Les jeux héritent quand même de l'ICD.
+    unset NIXOS_OZONE_WL
+    export ELECTRON_OZONE_PLATFORM_HINT=x11
+    img="$HOME/.local/opt/xodus-nexus/Xodus-Nexus.AppImage"
+    root="$HOME/.local/share/xodus-nexus/launcher"
+    stamp="$root/.source-stamp"
+    if [ ! -f "$img" ]; then
+      printf 'AppImage introuvable : %s\n' "$img" >&2
+      exit 1
+    fi
+    sig=$(stat -c '%s-%Y' "$img")
+    if [ ! -x "$root/xodus-nexus" ] || [ "$(cat "$stamp" 2>/dev/null || true)" != "$sig" ]; then
+      tmp="$root.tmp"
+      rm -rf "$tmp"
+      mkdir -p "$tmp"
+      offset=
+      while IFS=: read -r cand _; do
+        if ${pkgs.squashfsTools}/bin/unsquashfs -s -o "$cand" "$img" >/dev/null 2>&1; then
+          offset=$cand
+          break
+        fi
+      done < <(${pkgs.gnugrep}/bin/grep -aob hsqs "$img")
+      if [ -z "$offset" ]; then
+        printf 'Squashfs introuvable dans %s\n' "$img" >&2
+        exit 1
+      fi
+      ${pkgs.squashfsTools}/bin/unsquashfs -q -o "$offset" -d "$tmp" "$img"
+      printf '%s\n' "$sig" > "$tmp/.source-stamp"
+      rm -rf "$root"
+      mv "$tmp" "$root"
+    fi
+    export LD_LIBRARY_PATH="$root/usr/lib''${LD_LIBRARY_PATH:+:}$LD_LIBRARY_PATH"
+    exec ${xodus-run}/bin/xodus-run "$root/xodus-nexus" --ozone-platform=x11 "$@"
+  '';
+in
 {
   imports = [ ./bureau/hyprland.nix ];
 
@@ -63,6 +163,9 @@
     };
     Install.WantedBy = [ "default.target" ];
   };
+
+  # Tailscale : icône dans la barre (zone de notification), à l'ouverture de session.
+  services.tailscale-systray.enable = true;
 
   home.packages = with pkgs; [
     # --- Bureau Hyprland ---
@@ -132,9 +235,21 @@
     unrar
     simple-scan
     freerdp
+
+    xodus-nexus
   ];
 
   # Session RDP Wayland vers l'hôte distant. Identifiants demandés à la connexion.
+  xdg.desktopEntries.xodus-nexus = {
+    name = "Nexus Launcher";
+    genericName = "Microsoft Store";
+    comment = "Jeux Microsoft Store et PC Game Pass (compte déjà acheté)";
+    exec = "${xodus-nexus}/bin/xodus-nexus";
+    icon = "applications-games";
+    terminal = false;
+    categories = [ "Game" ];
+  };
+
   xdg.desktopEntries.rdp-109 = {
     name = "Bureau distant";
     genericName = "RDP";

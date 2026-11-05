@@ -116,6 +116,102 @@ let
       $CC -static -Os -o $out/bin/hw-reboot $src
     '';
   };
+  # acpi-s5 n'appelle pas e1000_shutdown : le PHY de l'I218-V ne filtre pas
+  # le magic packet. Ce module appelle le shutdown du pilote déjà chargé,
+  # puis active PME. Chargé seulement au moment de l'extinction.
+  kernel = pkgs.linuxPackages_latest.kernel;
+  e1000e-wol-arm = pkgs.stdenv.mkDerivation {
+    pname = "e1000e-wol-arm";
+    version = "1";
+    nativeBuildInputs = kernel.moduleBuildDependencies;
+    hardeningDisable = [ "pic" "format" "fortify" "stackprotector" ];
+    dontStrip = true;
+    dontUnpack = true;
+    src = pkgs.writeText "e1000e-wol-arm.c" ''
+      #include <linux/module.h>
+      #include <linux/pci.h>
+
+      static int arm = 1;
+      module_param(arm, int, 0444);
+      MODULE_PARM_DESC(arm, "Call e1000e shutdown and enable PME (default 1)");
+
+      MODULE_LICENSE("GPL");
+      MODULE_DESCRIPTION("Arm I218-V Wake-on-LAN before the ACPI S5 bypass");
+
+      static int __init e1000e_wol_arm_init(void)
+      {
+        struct pci_dev *pdev;
+        int ret;
+
+        pdev = pci_get_device(PCI_VENDOR_ID_INTEL, 0x15a1, NULL);
+        if (!pdev) {
+          pr_err("e1000e-wol-arm: I218-V absent\n");
+          return 0;
+        }
+        if (!arm) {
+          pr_info("e1000e-wol-arm: %s driver=%s (arm=0)\n",
+                  pci_name(pdev),
+                  pdev->driver ? pdev->driver->name : "none");
+          pci_dev_put(pdev);
+          return 0;
+        }
+        if (!pdev->driver || !pdev->driver->shutdown) {
+          pr_err("e1000e-wol-arm: %s sans shutdown\n", pci_name(pdev));
+          pci_dev_put(pdev);
+          return 0;
+        }
+        pr_info("e1000e-wol-arm: shutdown %s\n", pci_name(pdev));
+        pdev->driver->shutdown(pdev);
+        ret = pci_enable_wake(pdev, PCI_D3cold, true);
+        if (ret)
+          pr_err("e1000e-wol-arm: pci_enable_wake %d\n", ret);
+        else
+          pr_info("e1000e-wol-arm: PME arme\n");
+        pci_dev_put(pdev);
+        return 0;
+      }
+      module_init(e1000e_wol_arm_init);
+
+      static void __exit e1000e_wol_arm_exit(void) {}
+      module_exit(e1000e_wol_arm_exit);
+    '';
+    buildPhase = ''
+      cp "$src" e1000e-wol-arm.c
+      printf '%s\n' 'obj-m += e1000e-wol-arm.o' > Makefile
+      make -C ${kernel.dev}/lib/modules/${kernel.modDirVersion}/build M="$PWD" modules
+    '';
+    installPhase = ''
+      mkdir -p "$out"
+      cp e1000e-wol-arm.ko "$out/e1000e-wol-arm.ko"
+    '';
+  };
+  wol-arm-load = pkgs.pkgsStatic.stdenv.mkDerivation {
+    name = "wol-arm-load";
+    src = pkgs.writeText "wol-arm-load.c" ''
+      #include <errno.h>
+      #include <fcntl.h>
+      #include <stdio.h>
+      #include <unistd.h>
+      #include <sys/syscall.h>
+
+      int main(int argc, char **argv) {
+        int fd;
+        if (argc != 2) {
+          fprintf(stderr, "usage: wol-arm-load module.ko\n");
+          return 2;
+        }
+        fd = open(argv[1], O_RDONLY);
+        if (fd < 0) { perror("open"); return 1; }
+        if (syscall(313, fd, "", 0) != 0) { perror("finit_module"); return 1; }
+        return 0;
+      }
+    '';
+    dontUnpack = true;
+    installPhase = ''
+      mkdir -p $out/bin
+      $CC -static -Os -o $out/bin/wol-arm-load $src
+    '';
+  };
   # pkexec lit l'écran X11 dans logind. Hyprland laisse ce champ vide,
   # donc GParted root démarre avec DISPLAY vide. On force :0 après xhost.
   gparted-root = pkgs.writeShellScript "gparted-root" ''
@@ -183,6 +279,8 @@ in
   networking.hostName = "neyqoh-pc";
   networking.networkmanager.enable = true;
   services.tailscale.enable = true;
+  # Opérateur : l'icône de la barre (tailscale systray) peut connecter/déconnecter sans sudo.
+  services.tailscale.extraSetFlags = [ "--operator=neyqoh" ];
   networking.firewall.trustedInterfaces = [ "tailscale0" ];
 
   # Wake-on-LAN (Intel I218-V, MAC AC:9E:17:83:4C:CA) : magic packet, à chaque apparition de l'interface
@@ -196,9 +294,13 @@ in
   time.timeZone = "Europe/Paris";
   i18n.defaultLocale = "fr_FR.UTF-8";
   console.keyMap = "fr";
-  services.xserver.xkb.layout = "fr";
+  services.xserver.xkb.layout = "fr,us";
+  services.xserver.xkb.options = "grp:win_space_toggle";
 
   # ---------- Bureau : Hyprland (configuré dans home/bureau) + KDE Plasma en secours ----------
+  # Secret Service (Nexus / compte Microsoft). greetd déverrouille le trousseau
+  # avec le mot de passe de connexion ; la prise en compte demande une reconnexion.
+  services.gnome.gnome-keyring.enable = true;
   programs.hyprland.enable = true;
   programs.hyprland.xwayland.enable = true;
   services.desktopManager.plasma6.enable = true; # session de secours, à choisir sur l'écran de connexion
@@ -231,6 +333,14 @@ in
   xdg.portal.enable = true;
   services.gvfs.enable = true; # Fichiers (Nautilus) : volumes de disques.nix dans la barre latérale
   security.polkit.enable = true;
+  # sudo sans mot de passe pour neyqoh : les IA (Claude Code, Grok) lancent rebuilds et commandes root seules.
+  # Contrepartie : tout programme lancé par neyqoh peut devenir root.
+  security.sudo.extraRules = [
+    {
+      users = [ "neyqoh" ];
+      commands = [ { command = "ALL"; options = [ "NOPASSWD" ]; } ];
+    }
+  ];
   services.pipewire = {
     enable = true;
     alsa.enable = true;
@@ -253,16 +363,35 @@ in
     package = config.boot.kernelPackages.nvidiaPackages.stable;
   };
   # nv_pci_shutdown bloque, et retirer la carte du bus appelle le même code.
-  # Les disques sont déjà synchronisés. Extinction : S5 via ACPI.
+  # Les disques sont déjà synchronisés. Extinction : armer le Wake-on-LAN de
+  # eno1 (le pilote e1000e le fait dans son shutdown), puis S5 via ACPI.
   # Redémarrage : reset matériel (KBC / CF9). Binaires dans le ramfs d'arrêt.
   systemd.shutdownRamfs.storePaths = [
     "${acpi-s5}/bin/acpi-s5"
     "${hw-reboot}/bin/hw-reboot"
+    "${wol-arm-load}/bin/wol-arm-load"
+    "${e1000e-wol-arm}/e1000e-wol-arm.ko"
+    "${pkgs.coreutils}/bin/sleep"
   ];
   systemd.shutdownRamfs.contents."/etc/systemd/system-shutdown/nvidia-poweroff".source =
     pkgs.writeShellScript "nvidia-poweroff" ''
       case "$1" in
-        poweroff|halt) exec ${acpi-s5}/bin/acpi-s5 ;;
+        poweroff|halt)
+          # Si l'armement reste bloqué dans le noyau, on coupe quand même.
+          ${wol-arm-load}/bin/wol-arm-load ${e1000e-wol-arm}/e1000e-wol-arm.ko &
+          pid=$!
+          i=0
+          while kill -0 "$pid" 2>/dev/null && [ "$i" -lt 100 ]; do
+            i=$((i + 1))
+            ${pkgs.coreutils}/bin/sleep 0.2
+          done
+          if kill -0 "$pid" 2>/dev/null; then
+            echo "wol-arm: toujours en cours, extinction quand meme" > /dev/kmsg || true
+          else
+            wait "$pid" || echo "wol-arm: echec" > /dev/kmsg || true
+          fi
+          exec ${acpi-s5}/bin/acpi-s5
+          ;;
         reboot) exec ${hw-reboot}/bin/hw-reboot ;;
       esac
     '';

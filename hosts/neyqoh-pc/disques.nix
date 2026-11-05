@@ -32,4 +32,17 @@ in
     fsType = "ntfs3";
     options = ntfs "Jeux";
   };
+
+  # Le disque système n'a presque plus de place. Le runtime Nexus, les préfixes
+  # Proton et le cache de shaders vivent dans cette image ext4 (créée sur Disque Jeux).
+  fileSystems."/home/neyqoh/.local/share/xodus-nexus" = {
+    device = "/mnt/jeux/linux-ext4/xodus.img";
+    fsType = "ext4";
+    options = [
+      "loop"
+      "nofail"
+      "x-systemd.requires-mounts-for=/mnt/jeux"
+      "x-systemd.device-timeout=10s"
+    ];
+  };
 }

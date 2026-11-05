@@ -30,7 +30,7 @@ Le dépôt se trouve dans `~/nixos` (copie de travail, suivie par git). Depuis c
 - NVIDIA : variables d'environnement dans `configuration.nix` ; en cas d'écran noir ou de plantage, tester d'abord ces variables.
 
 ## Règles
-- **sudo** : l'utilisateur tape le mot de passe, Claude ne le saisit jamais. Ouvrir un onglet de terminal, y lancer `sudo -v`, puis réutiliser cet onglet (cache ~15 min).
+- **sudo** : sans mot de passe pour `neyqoh` (`security.sudo.extraRules`, `configuration.nix`) : Claude et Grok lancent eux-mêmes `sudo nixos-rebuild switch` et les commandes root. Ne jamais saisir ni demander le mot de passe.
 - Toujours faire un `build` réussi avant un `switch`. Un `switch` qui touche NVIDIA, le noyau ou le démarrage : prévenir et demander avant.
 - Après chaque changement validé : `git add -A && git commit`. Ne jamais committer de secrets (clés, tokens, mots de passe Wi-Fi).
 - `system.stateVersion` et `home.stateVersion` ne changent jamais.

@@ -16,8 +16,16 @@ let
 
   saison = pkgs.writeShellScriptBin "saison" ''
     set -eu
-    export XDG_RUNTIME_DIR="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
-    export DBUS_SESSION_BUS_ADDRESS="''${DBUS_SESSION_BUS_ADDRESS:-unix:path=$XDG_RUNTIME_DIR/bus}"
+    # Au démarrage, ce script tourne avant l'ouverture de session : /run/user n'existe pas.
+    # Pointer dconf vers ce bus absent le fait échouer, et le service Home Manager avec.
+    # Sans bus, l'activation en ouvre un à elle (dbus-run-session).
+    runtime="/run/user/$(id -u)"
+    if [ -S "$runtime/bus" ]; then
+      export XDG_RUNTIME_DIR="$runtime"
+      export DBUS_SESSION_BUS_ADDRESS="unix:path=$runtime/bus"
+    else
+      unset XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS
+    fi
     choix="''${1:-${if saisonForcee == null then "auto" else saisonForcee}}"
     if [ "$choix" = auto ]; then
       j=$((10#$(date +%m%d)))   # équinoxes et solstices (à un jour près)

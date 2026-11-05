@@ -41,7 +41,10 @@ in
           hyprctl keyword monitor "HEADLESS-1,1920x1080@60,0x0,1"
         ''}")
       end)
-      hl.config({ input = { kb_layout = "fr", follow_mouse = 1 } })
+      -- Clavier : AZERTY (fr) puis QWERTY (us). Les raccourcis restent calés sur le fr.
+      -- Super + Espace bascule entre les deux dispositions.
+      hl.config({ input = { kb_layout = "fr,us", follow_mouse = 1 } })
+      hl.bind(mod .. " + SPACE", hl.dsp.exec_cmd("hyprctl switchxkblayout current next"))
 
       -- ---------- Apparence ----------
       hl.config({
