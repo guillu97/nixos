@@ -102,9 +102,14 @@ let
 
   # Le wrapper d'OBS ne voit pas les libs du pilote : obs-nvenc-test échoue sur
   # « Cannot load libnvidia-encode.so.1 » et NVENC disparaît des encodeurs.
+  # obs-multi-rtmp : diffusion simultanée Twitch + YouTube + TikTok.
   obs-studio = pkgs.symlinkJoin {
     name = "obs-studio-nvenc";
-    paths = [ pkgs.obs-studio ];
+    paths = [
+      (pkgs.wrapOBS {
+        plugins = with pkgs.obs-studio-plugins; [ obs-multi-rtmp ];
+      })
+    ];
     nativeBuildInputs = [ pkgs.makeWrapper ];
     postBuild = ''
       for prog in obs obs-nvenc-test; do
