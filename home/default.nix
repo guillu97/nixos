@@ -99,6 +99,19 @@ let
     export LD_LIBRARY_PATH="$root/usr/lib''${LD_LIBRARY_PATH:+:}$LD_LIBRARY_PATH"
     exec ${xodus-run}/bin/xodus-run "$root/xodus-nexus" --ozone-platform=x11 "$@"
   '';
+
+  # Le wrapper d'OBS ne voit pas les libs du pilote : obs-nvenc-test échoue sur
+  # « Cannot load libnvidia-encode.so.1 » et NVENC disparaît des encodeurs.
+  obs-studio = pkgs.symlinkJoin {
+    name = "obs-studio-nvenc";
+    paths = [ pkgs.obs-studio ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      for prog in obs obs-nvenc-test; do
+        wrapProgram $out/bin/$prog --prefix LD_LIBRARY_PATH : /run/opengl-driver/lib
+      done
+    '';
+  };
 in
 {
   imports = [ ./bureau/hyprland.nix ];
