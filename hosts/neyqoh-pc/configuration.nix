@@ -282,6 +282,9 @@ in
   # Opérateur : l'icône de la barre (tailscale systray) peut connecter/déconnecter sans sudo.
   services.tailscale.extraSetFlags = [ "--operator=neyqoh" ];
   networking.firewall.trustedInterfaces = [ "tailscale0" ];
+  # Suivi du visage iPhone (Waidayo / VMC) vers VSeeFace : 39539 = réception VMC
+  # de VSeeFace, 39540 = port par défaut de Waidayo ; 49983 = iFacialMocap.
+  networking.firewall.allowedUDPPorts = [ 39539 39540 49983 ];
 
   # Wake-on-LAN (Intel I218-V, MAC AC:9E:17:83:4C:CA) : magic packet, à chaque apparition de l'interface
   services.udev.extraRules = ''
