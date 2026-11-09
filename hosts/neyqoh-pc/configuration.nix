@@ -285,6 +285,13 @@ in
   # Suivi du visage iPhone (Waidayo / VMC) vers VSeeFace : 39539 = réception VMC
   # de VSeeFace, 39540 = port par défaut de Waidayo ; 49983 = iFacialMocap.
   networking.firewall.allowedUDPPorts = [ 39539 39540 49983 ];
+  # Câble (eno1) et clé Wi-Fi sur le même réseau : sans ça, la clé répond aussi
+  # à l'ARP de l'IP du câble et la box route le flux iPhone par le Wi-Fi USB
+  # (moitié moins de paquets, trous de 0,8 s).
+  boot.kernel.sysctl = {
+    "net.ipv4.conf.all.arp_ignore" = 1;
+    "net.ipv4.conf.all.arp_announce" = 2;
+  };
 
   # Wake-on-LAN (Intel I218-V, MAC AC:9E:17:83:4C:CA) : magic packet, à chaque apparition de l'interface
   services.udev.extraRules = ''
