@@ -267,22 +267,48 @@ in
   # ---------- Démarrage ----------
   # Le PC démarre en BIOS legacy (pas d'UEFI) : GRUB sur le SSD Samsung (chemin stable, pas /dev/sdX).
   # NixOS est la première entrée, donc le choix par défaut.
-  # Windows 10 est sur le Kingston. bootmgr est sur la partition SETUP
+  # Windows est sur le Kingston. bootmgr est sur la partition SETUP
   # (4E94C5C82EB36740), le système et League of Legends sur WIN-SSD.
-  # GRUB charge bootmgr avec ntldr. L'ancien Windows du disque Jeux est supprimé.
+  # « Windows » charge ce bootmgr. « Windows Setup » relance le WinPE
+  # (sources/boot.wim) avec le BCD d'origine de l'ISO, sans toucher au
+  # BCD qui démarre Windows. drivemap fait du Kingston le disque BIOS 0x80,
+  # sinon l'installeur prend le Samsung pour disque d'amorçage.
   boot.loader.timeout = 10;
   boot.loader.grub = {
     enable = true;
     device = "/dev/disk/by-id/ata-Samsung_SSD_850_EVO_250GB_S3R0NF0JB03798Y";
     fsIdentifier = "provided"; # requis pour les sous-volumes btrfs
     configurationLimit = 10;
+    extraFiles = {
+      "wimboot" = "${pkgs.wimboot}/share/wimboot/wimboot.x86_64.efi";
+      "windows-setup.bcd" = ./windows-setup.bcd;
+    };
     extraEntries = ''
-      menuentry "Windows 10" --class windows {
+      menuentry "Windows" --class windows {
         insmod part_msdos
         insmod ntfs
         insmod ntldr
         search --no-floppy --fs-uuid --set=root 4E94C5C82EB36740
         ntldr /bootmgr
+      }
+
+      menuentry "Windows Setup" --class windows {
+        insmod part_msdos
+        insmod btrfs
+        insmod ntfs
+        insmod regexp
+        insmod drivemap
+        insmod linux
+        search --no-floppy --fs-uuid --set=setup 4E94C5C82EB36740
+        search --no-floppy --fs-uuid --set=root 1527cf97-a994-48fd-8322-d7e371b8b197
+        linux16 /boot/wimboot
+        initrd16 newc:bootmgr:($setup)/bootmgr newc:bcd:/boot/windows-setup.bcd newc:boot.sdi:($setup)/boot/boot.sdi newc:boot.wim:($setup)/sources/boot.wim
+        set setupdisk=hd0
+        regexp --set=1:setupdisk '^(hd[0-9]+),' $setup
+        if [ $setupdisk != hd0 ]; then
+          drivemap -s (hd0) ($setupdisk)
+        fi
+        boot
       }
     '';
     # Secours : si l'installeur Windows écrase le MBR du Samsung, le menu
