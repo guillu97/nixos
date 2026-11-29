@@ -267,7 +267,10 @@ in
   # ---------- Démarrage ----------
   # Le PC démarre en BIOS legacy (pas d'UEFI) : GRUB sur le SSD Samsung (chemin stable, pas /dev/sdX).
   # NixOS est la première entrée, donc le choix par défaut.
-  # Windows 10 encore en service est la partition de 120 Go sur Disque Jeux.
+  # Le nouveau Windows est sur le Kingston : bootmgr est sur SETUP
+  # (4E94C5C82EB36740), le système sur WIN-SSD. L'installateur a fini la
+  # copie le 2026-11-29 15:36 et attend le premier démarrage. L'ancien
+  # Windows reste la partition de 120 Go sur Disque Jeux.
   # Son secteur d'amorçage est celui du formatage Linux, donc chainloader +1
   # affiche « not a bootable disk ». bootmgr et Boot\BCD sont sur cette
   # partition ; GRUB les charge avec ntldr. L'installeur est sur le Kingston
@@ -280,7 +283,14 @@ in
     fsIdentifier = "provided"; # requis pour les sous-volumes btrfs
     configurationLimit = 10;
     extraEntries = ''
-      menuentry "Windows 10" --class windows {
+      menuentry "Windows 10 (Kingston)" --class windows {
+        insmod part_msdos
+        insmod ntfs
+        insmod ntldr
+        search --no-floppy --fs-uuid --set=root 4E94C5C82EB36740
+        ntldr /bootmgr
+      }
+      menuentry "Windows 10 (ancien, disque Jeux)" --class windows {
         insmod part_msdos
         insmod ntfs
         insmod ntldr
