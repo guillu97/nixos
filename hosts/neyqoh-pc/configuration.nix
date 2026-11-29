@@ -270,8 +270,9 @@ in
   # Windows 10 encore en service est la partition de 120 Go sur Disque Jeux.
   # Son secteur d'amorçage est celui du formatage Linux, donc chainloader +1
   # affiche « not a bootable disk ». bootmgr et Boot\BCD sont sur cette
-  # partition ; GRUB les charge avec ntldr. Le Kingston va recevoir le
-  # nouveau Windows : son MBR ne sert plus de GRUB de secours.
+  # partition ; GRUB les charge avec ntldr. L'installeur est sur le Kingston
+  # (partition SETUP). Il faut le démarrer par le menu BIOS (F8), pas par GRUB :
+  # sinon Windows prend le Samsung pour disque d'amorçage et refuse d'installer.
   boot.loader.timeout = 10;
   boot.loader.grub = {
     enable = true;
@@ -284,13 +285,6 @@ in
         insmod ntfs
         insmod ntldr
         search --no-floppy --fs-uuid --set=root 3A2BD4873FEA3811
-        ntldr /bootmgr
-      }
-      menuentry "Installer Windows 10" --class windows {
-        insmod part_msdos
-        insmod ntfs
-        insmod ntldr
-        search --no-floppy --fs-uuid --set=root 77F7308F1B897E19
         ntldr /bootmgr
       }
     '';
