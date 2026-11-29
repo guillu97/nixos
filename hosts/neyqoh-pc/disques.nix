@@ -24,13 +24,14 @@ in
     options = ntfs "Données";
   };
   fileSystems."/mnt/jeux" = {
-    device = "/dev/disk/by-uuid/D880DA4E80DA32AC"; # WD 1 To « Disque Jeux » (MBR, 811 Go)
+    device = "/dev/disk/by-uuid/D880DA4E80DA32AC"; # WD 1 To « Disque Jeux » (MBR)
     fsType = "ntfs3";
     options = ntfs "Jeux";
   };
-  # Même disque, non montée : Windows (3A2BD4873FEA3811, 120 Go).
-  # WINSETUP a été supprimée le 2026-11-29, ses 10 Go sont rendus à Disque Jeux.
-  # L'installeur est sur le Kingston, partition SETUP. Fast Startup abîmerait Windows.
+  # L'ancien Windows (3A2BD4873FEA3811, 120 Go) a été supprimé après
+  # l'installation sur le Kingston. Ses secteurs sont rendus à Disque Jeux.
+  # Ne pas monter le Kingston : SETUP (4E94C5C82EB36740) et WIN-SSD
+  # (00C7FC434831880E). Fast Startup abîmerait WIN-SSD.
 
   # Le disque système n'a presque plus de place. Le runtime Nexus, les préfixes
   # Proton et le cache de shaders vivent dans cette image ext4 (créée sur Disque Jeux).
