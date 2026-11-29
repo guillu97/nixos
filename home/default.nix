@@ -147,7 +147,6 @@ in
     force = true;
     text = ''
       file:///mnt/donnees Disque Données
-      file:///mnt/ssd SSDgames
       file:///mnt/jeux Disque Jeux
     '';
   };

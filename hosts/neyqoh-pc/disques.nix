@@ -1,8 +1,9 @@
 { ... }:
 
-# Disques NTFS de l'ancien Windows (UUID relevés sur Pop!_OS le 15/10/2026).
-# "nofail" : le démarrage ne bloque pas si un disque est absent.
+# Disques NTFS de données. "nofail" : le démarrage ne bloque pas si un disque est absent.
 # x-gvfs-show : les afficher dans la barre latérale de Fichiers (Nautilus).
+# Le Kingston (ancien SSDgames, UUID F868C6E768C6A42A) n'est plus monté :
+# il devient le SSD de Windows. Ne pas le monter depuis NixOS (hibernation).
 let
   ntfs = nom: [
     "uid=1000"
@@ -17,21 +18,18 @@ in
 {
   boot.supportedFilesystems = [ "ntfs" ];
 
-  fileSystems."/mnt/ssd" = {
-    device = "/dev/disk/by-uuid/F868C6E768C6A42A"; # Kingston 120 Go « SSDgames » (contient Migration/)
-    fsType = "ntfs3";
-    options = ntfs "SSDgames";
-  };
   fileSystems."/mnt/donnees" = {
     device = "/dev/disk/by-uuid/08E0A8DBE0A8CFEC"; # WD 1 To « Disque Données »
     fsType = "ntfs3";
     options = ntfs "Données";
   };
   fileSystems."/mnt/jeux" = {
-    device = "/dev/disk/by-uuid/D880DA4E80DA32AC"; # WD 1 To « Disque Jeux »
+    device = "/dev/disk/by-uuid/D880DA4E80DA32AC"; # WD 1 To « Disque Jeux » (MBR, partition réduite)
     fsType = "ntfs3";
     options = ntfs "Jeux";
   };
+  # Même disque, non montées : WINSETUP (77F7308F1B897E19, installeur)
+  # et Windows (3A2BD4873FEA3811, 120 Go). Démarrage Fast Startup les abîmerait.
 
   # Le disque système n'a presque plus de place. Le runtime Nexus, les préfixes
   # Proton et le cache de shaders vivent dans cette image ext4 (créée sur Disque Jeux).

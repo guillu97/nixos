@@ -265,12 +265,42 @@ let
 in
 {
   # ---------- Démarrage ----------
-  # Le PC démarre en BIOS legacy (pas d'UEFI) : GRUB sur le SSD Samsung (chemin stable, pas /dev/sdX)
+  # Le PC démarre en BIOS legacy (pas d'UEFI) : GRUB sur le SSD Samsung (chemin stable, pas /dev/sdX).
+  # NixOS est la première entrée, donc le choix par défaut.
+  # Windows 10 encore en service est la partition de 120 Go sur Disque Jeux.
+  # Son secteur d'amorçage est celui du formatage Linux, donc chainloader +1
+  # affiche « not a bootable disk ». bootmgr et Boot\BCD sont sur cette
+  # partition ; GRUB les charge avec ntldr. Le Kingston va recevoir le
+  # nouveau Windows : son MBR ne sert plus de GRUB de secours.
+  boot.loader.timeout = 10;
   boot.loader.grub = {
     enable = true;
     device = "/dev/disk/by-id/ata-Samsung_SSD_850_EVO_250GB_S3R0NF0JB03798Y";
     fsIdentifier = "provided"; # requis pour les sous-volumes btrfs
     configurationLimit = 10;
+    extraEntries = ''
+      menuentry "Windows 10" --class windows {
+        insmod part_msdos
+        insmod ntfs
+        insmod ntldr
+        search --no-floppy --fs-uuid --set=root 3A2BD4873FEA3811
+        ntldr /bootmgr
+      }
+      menuentry "Installer Windows 10" --class windows {
+        insmod part_msdos
+        insmod ntfs
+        insmod ntldr
+        search --no-floppy --fs-uuid --set=root 77F7308F1B897E19
+        ntldr /bootmgr
+      }
+    '';
+    # Secours : si l'installeur Windows écrase le MBR du Samsung, le menu
+    # de boot du BIOS (F8) sur Disque Jeux relance encore GRUB / NixOS.
+    # Le premier secteur de partition est à 264192, la zone d'embedding est libre.
+    extraInstallCommands = ''
+      ${pkgs.grub2}/sbin/grub-install --target=i386-pc --recheck --boot-directory=/boot \
+        /dev/disk/by-id/ata-WDC_WD10EZEX-00BN5A0_WD-WCC3F1RTJ09T
+    '';
   };
   # Noyau récent : pilote Wi-Fi RTL8851BU (TP-Link TX10UB) inclus à partir de 6.17
   boot.kernelPackages = pkgs.linuxPackages_latest;
@@ -292,6 +322,59 @@ in
     "net.ipv4.conf.all.arp_ignore" = 1;
     "net.ipv4.conf.all.arp_announce" = 2;
   };
+
+  # Partage Windows du dossier du jeu, en lecture seule.
+  # Écoute sur le câble (eno1). Le pare-feu n'accepte ces ports qu'en IPv4
+  # depuis 192.168.1.0/24 : pas le Wi-Fi USB, pas Tailscale, pas l'IPv6 Free.
+  # Identifiant Windows : neyqoh. Le mot de passe Samba est distinct du mot de passe Linux.
+  services.samba = {
+    enable = true;
+    openFirewall = false;
+    winbindd.enable = false;
+    settings = {
+      global = {
+        "workgroup" = "WORKGROUP";
+        "server string" = "neyqoh-pc";
+        "netbios name" = "NEYQOH-PC";
+        "server min protocol" = "SMB2";
+        "bind interfaces only" = "yes";
+        "interfaces" = "lo eno1";
+        "hosts allow" = "192.168.1. 127.0.0.1";
+        "hosts deny" = "0.0.0.0/0 ::/0";
+        "map to guest" = "Never";
+        "load printers" = "no";
+        "printing" = "bsd";
+        "printcap name" = "/dev/null";
+        "disable spoolss" = "yes";
+      };
+      RSDragonwilds = {
+        path = "/mnt/jeux/RSDragonwilds";
+        comment = "RuneScape Dragonwilds";
+        browseable = "yes";
+        "read only" = "yes";
+        "guest ok" = "no";
+        "valid users" = "neyqoh";
+      };
+    };
+  };
+  # Le PC apparaît dans le voisinage réseau de Windows (câble uniquement).
+  services.samba-wsdd = {
+    enable = true;
+    openFirewall = false;
+    interface = "eno1";
+    workgroup = "WORKGROUP";
+    hostname = "NEYQOH-PC";
+    extraOptions = [ "--shortlog" "--ipv4only" ];
+  };
+  networking.firewall.extraCommands = ''
+    # SMB et découverte Windows : IPv4 du réseau local seulement.
+    iptables -A nixos-fw -p tcp -s 192.168.1.0/24 --dport 445 -j nixos-fw-accept
+    iptables -A nixos-fw -p tcp -s 192.168.1.0/24 --dport 139 -j nixos-fw-accept
+    iptables -A nixos-fw -p tcp -s 192.168.1.0/24 --dport 5357 -j nixos-fw-accept
+    iptables -A nixos-fw -p udp -s 192.168.1.0/24 --dport 137 -j nixos-fw-accept
+    iptables -A nixos-fw -p udp -s 192.168.1.0/24 --dport 138 -j nixos-fw-accept
+    iptables -A nixos-fw -p udp -s 192.168.1.0/24 --dport 3702 -j nixos-fw-accept
+  '';
 
   # Wake-on-LAN (Intel I218-V, MAC AC:9E:17:83:4C:CA) : magic packet, à chaque apparition de l'interface
   services.udev.extraRules = ''
@@ -412,7 +495,6 @@ in
     description = "Guillaume";
     extraGroups = [ "wheel" "networkmanager" "video" "input" "lp" "scanner" "docker" ];
   };
-
   # ---------- Nix ----------
   nix.settings = {
     experimental-features = [ "nix-command" "flakes" ];

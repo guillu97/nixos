@@ -1,12 +1,12 @@
 # NixOS — PC fixe de Guillaume (`neyqoh-pc`)
 
 Réponses en français, directes et concises. Ce dépôt décrit **tout le système** : modifier les fichiers, jamais installer à la main.
-Contexte matériel et historique de la migration Windows : `/mnt/ssd/Migration/CLAUDE.md` et `applications_linux.md`.
+Contexte matériel et historique de la migration Windows : `/mnt/jeux/Migration/CLAUDE.md` et `applications_linux.md`.
 
 ## Structure
 - `flake.nix` — entrée unique (nixpkgs unstable + Home Manager)
 - `hosts/neyqoh-pc/configuration.nix` — système : Hyprland + Plasma (secours), NVIDIA RTX 5060 (pilote open), Steam, Sunshine, Tailscale, Wake-on-LAN…
-- `hosts/neyqoh-pc/disques.nix` — montages NTFS (`/mnt/ssd`, `/mnt/donnees`, `/mnt/jeux`)
+- `hosts/neyqoh-pc/disques.nix` — montages NTFS (`/mnt/donnees`, `/mnt/jeux`). Le Kingston n'est plus monté : c'est le SSD prévu pour Windows.
 - `hosts/neyqoh-pc/hardware-configuration.nix` — généré à l'installation, ne pas éditer à la main
 - `home/default.nix` — applications et dotfiles de l'utilisateur `neyqoh` ; `home/bureau/` — modules du bureau (Hyprland…)
 - `theme/` — thème « forêt des saisons » : Stylix, 4 palettes (`saisons.nix`), photos dans `assets/wallpapers/` (aube, jour, soir, nuit), commande `saison`
@@ -34,7 +34,7 @@ Le dépôt se trouve dans `~/nixos` (copie de travail, suivie par git). Depuis c
 - Toujours faire un `build` réussi avant un `switch`. Un `switch` qui touche NVIDIA, le noyau ou le démarrage : prévenir et demander avant.
 - Après chaque changement validé : `git add -A && git commit`. Ne jamais committer de secrets (clés, tokens, mots de passe Wi-Fi).
 - `system.stateVersion` et `home.stateVersion` ne changent jamais.
-- Ne jamais formater, monter ou toucher les disques NTFS autrement que via `disques.nix` : `/mnt/ssd` contient la sauvegarde `Migration/`.
+- Ne jamais formater ni monter le Kingston depuis NixOS une fois Windows installé dessus. La sauvegarde `Migration/` est sur `/mnt/jeux/Migration`. Ne pas formater Disque Jeux ni Disque Données.
 - Logiciel propriétaire : `allowUnfree` est activé globalement.
 
 ## Particularités matérielles
