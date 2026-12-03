@@ -66,7 +66,7 @@ in
   };
 
   home-manager.users.neyqoh = {
-    imports = [ ./accent.nix ./moments.nix ];
+    imports = [ ./accent.nix ./moments.nix ./webcams.nix ];
     bureau.accent = lib.mkDefault saisons.hiver.accent;
     bureau.fonds = lib.mkDefault saisons.hiver.fonds;
     bureau.heures = lib.mkDefault saisons.hiver.heures;

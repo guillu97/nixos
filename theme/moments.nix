@@ -1,6 +1,6 @@
-# Fond d'écran selon le moment de la journée (aube, jour, soir, nuit), pour la saison active.
-# Noctalia fait la transition ; l'écran de verrouillage et l'écran de connexion suivent.
-# `fond-du-moment` : applique le fond de l'heure ; `fond-du-moment nuit` : en essayer un (jusqu'au prochain passage).
+# Photos de saison (aube, jour, soir, nuit). Le fond affiché vient des webcams
+# (`fonds-valmorel`, theme/webcams.nix). `fond-du-moment` pose une photo de saison
+# à la main ; la webcam de l'heure la remplace au prochain passage.
 { config, lib, pkgs, ... }:
 
 let
@@ -42,20 +42,5 @@ in
 
   config = {
     home.packages = [ fondDuMoment ];
-
-    # Toutes les 5 minutes (les passages tombent au plus 5 min après l'heure prévue)
-    systemd.user.services.fond-du-moment = {
-      Unit.Description = "Fond d'écran du moment de la journée";
-      Service = { Type = "oneshot"; ExecStart = "${lib.getExe fondDuMoment}"; };
-    };
-    systemd.user.timers.fond-du-moment = {
-      Unit.Description = "Fond d'écran du moment de la journée";
-      Timer = { OnCalendar = "*:0/5"; Persistent = true; };
-      Install.WantedBy = [ "timers.target" ];
-    };
-
-    # Au démarrage de Noctalia (ouverture de session, changement de saison) : fond du moment tout de suite
-    systemd.user.services.noctalia.Service.ExecStartPost =
-      "${pkgs.bash}/bin/sh -c 'sleep 3; ${lib.getExe fondDuMoment} || true'";
   };
 }
