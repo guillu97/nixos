@@ -184,6 +184,22 @@ in
   # Tailscale : icône dans la barre (zone de notification), à l'ouverture de session.
   services.tailscale-systray.enable = true;
 
+  # Logitech : garde la molette en résolution normale. Le noyau rallume le mode
+  # haute résolution (×8) à chaque réveil de la souris ; Solaar réapplique le réglage.
+  systemd.user.services.solaar = {
+    Unit = {
+      Description = "Solaar (molette Logitech)";
+      After = [ "graphical-session.target" ];
+      PartOf = [ "graphical-session.target" ];
+    };
+    Service = {
+      ExecStart = "${pkgs.solaar}/bin/solaar -w hide";
+      Restart = "on-failure";
+      RestartSec = 5;
+    };
+    Install.WantedBy = [ "graphical-session.target" ];
+  };
+
   # KDE Connect : icône dans la zone de notification. Le démon est activé côté système
   # (`programs.kdeconnect`, `configuration.nix`) et démarre tout seul par D-Bus, mais sans
   # l'indicateur il n'y a ni retour visuel ni accès rapide depuis la barre.
