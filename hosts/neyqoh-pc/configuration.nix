@@ -391,6 +391,8 @@ in
     iptables -A nixos-fw -p udp -s 192.168.1.0/24 --dport 137 -j nixos-fw-accept
     iptables -A nixos-fw -p udp -s 192.168.1.0/24 --dport 138 -j nixos-fw-accept
     iptables -A nixos-fw -p udp -s 192.168.1.0/24 --dport 3702 -j nixos-fw-accept
+    # T3 Code : le téléphone sur le Wi-Fi de la maison se connecte au serveur local.
+    iptables -A nixos-fw -p tcp -s 192.168.1.0/24 --dport 3773 -j nixos-fw-accept
   '';
 
   # Wake-on-LAN (Intel I218-V, MAC AC:9E:17:83:4C:CA) : magic packet, à chaque apparition de l'interface
