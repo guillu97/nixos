@@ -184,6 +184,25 @@ in
   # Tailscale : icône dans la barre (zone de notification), à l'ouverture de session.
   services.tailscale-systray.enable = true;
 
+  # KDE Connect : icône dans la zone de notification. Le démon est activé côté système
+  # (`programs.kdeconnect`, `configuration.nix`) et démarre tout seul par D-Bus, mais sans
+  # l'indicateur il n'y a ni retour visuel ni accès rapide depuis la barre.
+  # iPhone : le presse-papiers ne remonte que du téléphone vers le PC, via « Push clipboard »
+  # dans l'app — iOS interdit à une app de lire le presse-papiers en arrière-plan.
+  systemd.user.services.kdeconnect-indicator = {
+    Unit = {
+      Description = "KDE Connect (icône de la barre)";
+      After = [ "graphical-session.target" ];
+      PartOf = [ "graphical-session.target" ];
+    };
+    Service = {
+      ExecStart = "${pkgs.kdePackages.kdeconnect-kde}/bin/kdeconnect-indicator";
+      Restart = "on-failure";
+      RestartSec = 5;
+    };
+    Install.WantedBy = [ "graphical-session.target" ];
+  };
+
   home.packages = with pkgs; [
     # --- Bureau Hyprland ---
     fuzzel
