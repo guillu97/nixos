@@ -1,8 +1,7 @@
 # Les 4 thèmes de saison : palette base16 (sombre), couleur d'accent, icônes, et fonds photo
 # (aube, jour, soir, nuit) avec les heures de passage de la saison.
-# Même forêt dans une saison : seule la lumière change.
-# Les quatre saisons : photos 7680×4320 de ~/Images/upscaled_4x4, copiées ici
-# (un flake ne peut pas lire un dossier hors dépôt).
+# Fonds : photos réelles de Valmorel (Wikimedia Commons, CC BY-SA), 3840×2160.
+# Voir assets/wallpapers/SOURCES.md. Un flake ne peut pas lire un dossier hors dépôt.
 { pkgs, lib }:
 
 let
