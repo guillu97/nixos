@@ -42,8 +42,8 @@ in
         ''}")
       end)
       -- Clavier : AZERTY (fr) puis QWERTY (us). Les raccourcis restent calés sur le fr.
-      -- Super + Espace bascule entre les deux dispositions.
-      hl.config({ input = { kb_layout = "fr,us", follow_mouse = 1 } })
+      -- Super + Espace bascule entre les deux dispositions. Verr Num est allumé à l'ouverture.
+      hl.config({ input = { kb_layout = "fr,us", follow_mouse = 1, numlock_by_default = true } })
       hl.bind(mod .. " + SPACE", hl.dsp.exec_cmd("hyprctl switchxkblayout current next"))
 
       -- ---------- Apparence ----------

@@ -262,6 +262,78 @@ let
     </policyconfig>
     EOF
   '';
+  # Quatre volets du logo Windows 10, en bleu #00A4EF.
+  windows-logo = pkgs.runCommand "windows-10-logo.png" {
+    nativeBuildInputs = [ pkgs.librsvg ];
+  } ''
+    rsvg-convert -w 256 -h 256 -o "$out" ${pkgs.writeText "windows-10.svg" ''
+      <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="-20 -16 128 120">
+        <path fill="#00A4EF" d="M0 12.402l35.687-4.86.016 34.423-35.67.203zm35.67 33.529l.028 34.453L.028 75.48.026 45.7zm4.326-39.025L87.314 0v41.527l-47.318.376zm47.329 39.349l-.011 41.34-47.318-6.678-.066-34.739z"/>
+      </svg>
+    ''}
+  '';
+  # Écrit « Windows » pour un seul démarrage, puis vérifie que ce choix
+  # est dans le bloc btrfs (pas dans le fichier, que GRUB ne peut pas effacer).
+  reboot-windows-root = pkgs.writeShellScript "reboot-windows-root" ''
+    set -eu
+    editenv=${pkgs.grub2}/bin/grub-editenv
+    envfile=/boot/grub/grubenv
+    ${pkgs.grub2}/sbin/grub-reboot Windows
+    if ${pkgs.gnugrep}/bin/grep -a -q '^next_entry=' "$envfile"; then
+      "$editenv" "$envfile" unset next_entry
+      echo "Redémarrage annulé : le choix Windows est resté dans le fichier GRUB." >&2
+      exit 1
+    fi
+    if ! "$editenv" "$envfile" list | ${pkgs.gnugrep}/bin/grep -qx 'next_entry=Windows'; then
+      echo "Redémarrage annulé : GRUB n'a pas enregistré l'entrée Windows." >&2
+      exit 1
+    fi
+    exec ${pkgs.systemd}/bin/systemctl reboot
+  '';
+  reboot-windows-bin = pkgs.writeShellScriptBin "reboot-windows" ''
+    set -eu
+    err=$(/run/wrappers/bin/pkexec ${reboot-windows-root} 2>&1) || {
+      ${pkgs.libnotify}/bin/notify-send -a "Reboot sur Windows 10" "Reboot sur Windows 10" "$err" || true
+      printf '%s\n' "$err" >&2
+      exit 1
+    }
+  '';
+  reboot-windows = pkgs.runCommand "reboot-windows" { } ''
+    mkdir -p $out/bin $out/share/applications \
+      $out/share/icons/hicolor/256x256/apps \
+      $out/share/polkit-1/actions
+    ln -s ${reboot-windows-bin}/bin/reboot-windows $out/bin/reboot-windows
+    cp ${windows-logo} $out/share/icons/hicolor/256x256/apps/reboot-windows.png
+    cat > $out/share/applications/reboot-windows.desktop << EOF
+    [Desktop Entry]
+    Type=Application
+    Name=Reboot sur Windows 10
+    Comment=Redémarre une fois sur Windows 10. Le démarrage suivant revient sur NixOS.
+    Exec=${reboot-windows-bin}/bin/reboot-windows
+    Icon=${windows-logo}
+    Terminal=false
+    Categories=System;
+    Keywords=Windows;reboot;
+    StartupNotify=false
+    EOF
+    cat > $out/share/polkit-1/actions/org.local.reboot-windows.policy << EOF
+    <?xml version="1.0" encoding="UTF-8"?>
+    <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+    <policyconfig>
+      <action id="org.local.reboot-windows">
+        <description>Redémarrer sur Windows 10</description>
+        <message>Redémarrer une fois sur Windows 10</message>
+        <defaults>
+          <allow_any>no</allow_any>
+          <allow_inactive>no</allow_inactive>
+          <allow_active>yes</allow_active>
+        </defaults>
+        <annotate key="org.freedesktop.policykit.exec.path">${reboot-windows-root}</annotate>
+        <annotate key="org.freedesktop.policykit.exec.allow_gui">false</annotate>
+      </action>
+    </policyconfig>
+    EOF
+  '';
 in
 {
   # ---------- Démarrage ----------
@@ -310,6 +382,28 @@ in
         fi
         boot
       }
+    '';
+    # NixOS ne lit que le fichier grubenv. Sur ce btrfs, grub-reboot écrit
+    # next_entry dans le bloc réservé (env_block=512+1, sur la partition
+    # UUID 1527cf97-a994-48fd-8322-d7e371b8b197). On le charge et on l'efface
+    # là, sinon Windows resterait le défaut. Le délai tombe à 1 s pour ce boot.
+    extraConfig = ''
+      insmod part_msdos
+      insmod btrfs
+      insmod regexp
+      search --no-floppy --fs-uuid --set=nixdisk 1527cf97-a994-48fd-8322-d7e371b8b197
+      if [ "''${env_block}" ]; then
+        if regexp '^[0-9]' "''${env_block}"; then
+          set env_block="(''${nixdisk})''${env_block}"
+        fi
+        load_env -f "''${env_block}"
+      fi
+      if [ "''${next_entry}" ]; then
+        set default="''${next_entry}"
+        set next_entry=
+        save_env -f "''${env_block}" next_entry
+        set timeout=1
+      fi
     '';
     # Secours : si l'installeur Windows écrase le MBR du Samsung, le menu
     # de boot du BIOS (F8) sur Disque Jeux relance encore GRUB / NixOS.
@@ -406,6 +500,22 @@ in
   time.timeZone = "Europe/Paris";
   i18n.defaultLocale = "fr_FR.UTF-8";
   console.keyMap = "fr";
+  # Verr Num allumé avant l'écran de connexion et sur les consoles.
+  # Hyprland le reprend ensuite (numlock_by_default dans home/bureau/hyprland.nix).
+  systemd.services.verr-num = {
+    description = "Activer Verr Num";
+    wantedBy = [ "multi-user.target" ];
+    before = [ "display-manager.service" "getty.target" ];
+    serviceConfig = {
+      Type = "oneshot";
+      RemainAfterExit = true;
+      ExecStart = pkgs.writeShellScript "verr-num" ''
+        for tty in /dev/tty{1..6}; do
+          ${pkgs.kbd}/bin/setleds -D +num < "$tty" || true
+        done
+      '';
+    };
+  };
   services.xserver.xkb.layout = "fr,us";
   services.xserver.xkb.options = "grp:win_space_toggle";
 
@@ -649,6 +759,7 @@ in
     ntfs3g
     nvtopPackages.nvidia
     gparted-ecran
+    reboot-windows
   ];
 
   # Bureau : réglages propres à cette machine (le reste du bureau est commun, voir home/ et theme/)
