@@ -2,13 +2,11 @@
 # Pages : https://skipass.valmorel.com/fr/les-webcams
 # Skaping : le JPEG sans /large/ (et /hd/ en repli) est le panorama complet (~14 000×2160).
 # Webcam-HD : dernière image « mega » (souvent 7–10 000 px de large).
-# Une webcam différente chaque heure. Si une source échoue, on passe à la suivante
-# et le fond déjà en place reste. Saint-François-Longchamp village, Combelouvière
-# et Doucy sont absents de la page affichée (hors Valmorel, ou masqués).
 #
-# Le fond est le panorama entier, montré en 16:9 (même cadrage qu'avant : la hauteur
-# remplit l'écran). hyprlax le fait défiler : le bureau 1 est le début de la vallée,
-# le bureau 4 l'autre bord. Les bureaux 5–10 restent sur la dernière vue.
+# Affectation des bureaux (tourne chaque heure, pour que 1–2 ne soit pas toujours Mottet) :
+#   1–2, 3–4, 5–6, 7–8, 9–10 = cinq webcams, deux cadrages 16:9 par panorama.
+# Impair → pair : même montagne, l'autre côté de la vallée.
+# Pair → impair suivant : nouvelle webcam.
 { config, lib, pkgs, ... }:
 
 let
@@ -23,17 +21,132 @@ let
     pkgs.jq
     pkgs.hyprlax
     pkgs.hyprland
+    pkgs.socat
+    pkgs.util-linux
   ];
   noctalia = lib.getExe config.programs.noctalia.package;
   hyprlaxBin = lib.getExe pkgs.hyprlax;
   cacheDir = "${config.home.homeDirectory}/.cache/fonds-valmorel";
   currentFond = "${cacheDir}/current.jpg";
   fondSaison = config.bureau.fonds.jour;
-  # Nombre de bureaux pour traverser le panorama (1 = gauche, N = droite).
-  # Les bureaux suivants restent sur le bord droit. 4 ≈ un saut d'écran par Super+chiffre.
-  bureauxParcours = 4;
-  # On ne colle pas aux bords bruts du JPEG (souvent moins composés que le centre).
-  inset = 0.06;
+  affectation = "${cacheDir}/affectation";
+  # Deux cadrages par webcam : 0,18 et 0,82 de la largeur « en trop » (rentrés des bords).
+  uvGauche = "0.18";
+  uvDroite = "0.82";
+
+  fondBureau = pkgs.writeShellScriptBin "fond-bureau" ''
+    set -u
+    export PATH="${outils}:$PATH"
+    cache="${cacheDir}"
+    aff="${affectation}"
+    noctalia=${noctalia}
+    hyprlax=${hyprlaxBin}
+    mkdir -p "$cache"
+    exec 9>"$cache/lock"
+    flock 9
+
+    runtime="/run/user/$(id -u)"
+    if [ -S "$runtime/bus" ]; then
+      export XDG_RUNTIME_DIR="''${XDG_RUNTIME_DIR:-$runtime}"
+      export DBUS_SESSION_BUS_ADDRESS="''${DBUS_SESSION_BUS_ADDRESS:-unix:path=$runtime/bus}"
+    fi
+    if [ -z "''${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+      for d in "''${XDG_RUNTIME_DIR:-$runtime}/hypr/"*; do
+        if [ -S "$d/.socket2.sock" ]; then
+          export HYPRLAND_INSTANCE_SIGNATURE="''${d##*/}"
+          break
+        fi
+      done
+    fi
+
+    ws="''${1:-}"
+    if [ -z "$ws" ]; then
+      ws=$(hyprctl activeworkspace -j 2>/dev/null | jq -r '.id // empty')
+    fi
+    case "$ws" in
+      ""|-* ) exit 0 ;;
+    esac
+
+    [ -f "$aff" ] || exit 0
+    ligne=$(awk -v w="$ws" '$1==w {print; exit}' "$aff")
+    [ -n "$ligne" ] || exit 0
+    set -- $ligne
+    cam="$2"
+    angle="$3"
+    img="$cache/$cam.jpg"
+    [ -f "$img" ] || exit 0
+
+    if ! "$hyprlax" ctl status >/dev/null 2>&1; then
+      exit 0
+    fi
+
+    # UV : fenêtre 16:9 glissée à gauche (angle 0) ou à droite (angle 1) du panorama.
+    read -r iw ih < <(magick identify -format '%w %h' "$img")
+    mon_w=1920
+    mon_h=1080
+    lu=$(hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.focused==true) | "\(.width) \(.height)"' | head -1 || true)
+    if [ -n "$lu" ]; then
+      mon_w=''${lu%% *}
+      mon_h=''${lu##* }
+    fi
+    frac=$( [ "$angle" = 1 ] && echo ${uvDroite} || echo ${uvGauche} )
+    uv=$(awk -v iw="$iw" -v ih="$ih" -v mw="$mon_w" -v mh="$mon_h" -v f="$frac" 'BEGIN {
+      if (iw < 1 || ih < 1) { print 0; exit }
+      sw = mw / iw; sh = mh / ih
+      s = (sw > sh) ? sw : sh
+      disp = iw * s
+      uvw = (disp > 0) ? mw / disp : 1
+      if (uvw > 1) uvw = 1
+      extra = 1 - uvw
+      if (extra < 0) extra = 0
+      printf "%.5f", extra * f
+    }')
+
+    dernier="$cache/en_cours"
+    if [ "$(cat "$dernier" 2>/dev/null || true)" != "$cam" ]; then
+      printf '%s\n' "$cam" > "$dernier"
+      cp -f "$img" "${currentFond}"
+      "$noctalia" msg wallpaper-set "${currentFond}" || true
+      "$hyprlax" ctl clear || true
+      "$hyprlax" ctl add "$img" fit=cover content_scale=1.0 align_x=0 align_y=0.5 || true
+      "$hyprlax" ctl set shift_pixels 1 || true
+    fi
+    id=$("$hyprlax" ctl list --json 2>/dev/null | jq -r '.[0].id // empty')
+    [ -n "$id" ] || id=1
+    "$hyprlax" ctl modify "$id" x "$uv" || true
+    echo "Bureau $ws : $cam cadrage $angle"
+  '';
+
+  fondBureaux = pkgs.writeShellScriptBin "fond-bureaux" ''
+    set -u
+    export PATH="${outils}:$PATH"
+    runtime="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+    export XDG_RUNTIME_DIR="$runtime"
+    sock=""
+    for i in 1 2 3 4 5 6 7 8 9 10; do
+      for d in "$runtime/hypr/"*; do
+        if [ -S "$d/.socket2.sock" ]; then
+          sock="$d/.socket2.sock"
+          export HYPRLAND_INSTANCE_SIGNATURE="''${d##*/}"
+          break
+        fi
+      done
+      [ -n "$sock" ] && break
+      sleep 1
+    done
+    [ -n "$sock" ] || { echo "socket Hyprland introuvable" >&2; exit 1; }
+
+    ${lib.getExe fondBureau} || true
+    socat -u UNIX-CONNECT:"$sock" STDOUT | while IFS= read -r ligne; do
+      case "$ligne" in
+        workspacev2\>\>*)
+          rest="''${ligne#workspacev2>>}"
+          ws="''${rest%%,*}"
+          ${lib.getExe fondBureau} "$ws" || true
+          ;;
+      esac
+    done
+  '';
 
   poserFond = pkgs.writeShellScriptBin "poser-fond" ''
     set -u
@@ -49,7 +162,6 @@ let
     noctalia=${noctalia}
     hyprlax=${hyprlaxBin}
 
-    # Même fichier que le cache hyprlax : on recopie pour que le démon relise un JPEG.
     if [ "$(readlink -f "$img")" != "$(readlink -f "$current" 2>/dev/null || true)" ]; then
       magick "$img" -auto-orient -strip -quality 92 "$current"
     fi
@@ -60,31 +172,10 @@ let
       export DBUS_SESSION_BUS_ADDRESS="''${DBUS_SESSION_BUS_ADDRESS:-unix:path=$runtime/bus}"
       "$noctalia" msg wallpaper-set "$current" || true
     fi
-
-    # hyprlax : « shift » ≤ 10 = pourcent d'écran (0.8 = 0,8 %, trop petit).
-    # On passe par shift_pixels (max 1000) pour de vrais sauts : le panorama
-    # se traverse en ${toString bureauxParcours} bureaux.
     if "$hyprlax" ctl status >/dev/null 2>&1; then
-      "$hyprlax" ctl reload || true
-      id=$("$hyprlax" ctl list --json 2>/dev/null | jq -r '.[0].id // empty' || true)
-      [ -z "$id" ] && id=1
-      "$hyprlax" ctl modify "$id" fit cover || true
-      "$hyprlax" ctl modify "$id" content_scale 1.0 || true
-      "$hyprlax" ctl modify "$id" align_x 0 || true
-      "$hyprlax" ctl modify "$id" align_y 0.5 || true
-      "$hyprlax" ctl modify "$id" visible true || true
-      "$hyprlax" ctl set parallax.max_offset_px.x 100000 || true
-      margin=$("$hyprlax" ctl computed 2>/dev/null | awk '/^margin_px/{print $2; exit}')
-      [ -z "$margin" ] && margin=700
-      px=$(awk -v m="$margin" -v n=${toString bureauxParcours} -v inset=${toString inset} 'BEGIN {
-        span = 2 * m * (1 - 2 * inset)
-        if (n < 2) n = 2
-        p = span / (n - 1)
-        if (p > 1000) p = 1000
-        if (p < 80) p = 80
-        printf "%.0f", p
-      }')
-      "$hyprlax" ctl set shift_pixels "$px" || true
+      "$hyprlax" ctl clear || true
+      "$hyprlax" ctl add "$current" fit=cover content_scale=1.0 align_x=0.5 align_y=0.5 || true
+      "$hyprlax" ctl set shift_pixels 1 || true
     fi
   '';
 
@@ -106,10 +197,8 @@ let
     cache="${cacheDir}"
     mkdir -p "$cache"
     ua="Mozilla/5.0"
-    poser=${lib.getExe poserFond}
+    poser=${lib.getExe fondBureau}
 
-    # Dernière image annoncée par la page. Pour Skaping, préfère le panorama plein
-    # (sans /large/), puis /hd/, puis la vignette.
     page_image() {
       local page="$1" html url full hd
       html=$(curl -fsSL --retry 2 --retry-delay 2 --retry-all-errors --max-time 25 -A "$ua" "$page") || return 1
@@ -117,7 +206,6 @@ let
       [ -n "$url" ] || return 1
       case "$url" in
         *://skaping.s3*/large/*)
-          # /large/ → /  (pas la chaîne vide : sinon 08/large/20.jpg devient 0820.jpg)
           full="''${url/\/large\//\/}"
           hd="''${url/\/large\//\/hd\/}"
           if curl -fsI -o /dev/null --max-time 15 -A "$ua" "$full"; then
@@ -132,7 +220,6 @@ let
       esac
     }
 
-    # Télécharge, vérifie, garde le panorama entier (hauteur calée 1080–2160).
     rendre() {
       local name="$1" url="$2" tmp size out h geo
       tmp=$(mktemp --suffix=.img)
@@ -182,7 +269,6 @@ let
     ok=$(mktemp)
     trap 'rm -f "$ok"' EXIT
 
-    # Ordre de la page officielle. L'heure choisit laquelle est affichée.
     prendre mottet    "https://www.skaping.com/valmorel/col-du-mottet"
     prendre biollene  "https://app.webcam-hd.com/valmorel/biollene"
     prendre planchamp "https://www.skaping.com/valmorel/planchamp"
@@ -191,42 +277,47 @@ let
     prendre village   "https://app.webcam-hd.com/valmorel/village"
 
     ordre=(mottet biollene planchamp lanchettes frene village)
-    n=''${#ordre[@]}
-    h=$((10#$(date +%H)))
-    choisi=""
-    i=0
-    while [ "$i" -lt "$n" ]; do
-      nom="''${ordre[$(( (h + i) % n ))]}"
-      if grep -qx "$nom" "$ok"; then
-        choisi=$nom
-        break
-      fi
-      i=$((i + 1))
+    dispo=()
+    for nom in "''${ordre[@]}"; do
+      grep -qx "$nom" "$ok" && dispo+=("$nom")
     done
-    if [ -z "$choisi" ]; then
+    nd=''${#dispo[@]}
+    if [ "$nd" -lt 1 ]; then
       echo "Aucune webcam récupérée, fond inchangé" >&2
       exit 0
     fi
 
+    h=$((10#$(date +%H)))
+    : > "${affectation}"
+    pair=0
+    while [ "$pair" -lt 5 ]; do
+      nom="''${dispo[$(( (h + pair) % nd ))]}"
+      echo "$((pair * 2 + 1)) $nom 0" >> "${affectation}"
+      echo "$((pair * 2 + 2)) $nom 1" >> "${affectation}"
+      pair=$((pair + 1))
+    done
+
+    choisi="''${dispo[$(( h % nd ))]}"
     stamp=$(date +%Y%m%d%H)
-    dest="$cache/$stamp-$choisi.jpg"
-    cp -f "$cache/$choisi.jpg" "$dest"
+    cp -f "$cache/$choisi.jpg" "$cache/$stamp-$choisi.jpg"
     find "$cache" -maxdepth 1 -name '20*.jpg' -mtime +2 -delete
 
-    echo "Fond : $choisi $(magick identify -format '%wx%h' "$dest")"
-    "$poser" "$dest" || true
+    echo "Affectation (heure $h) :"
+    cat "${affectation}"
+    rm -f "$cache/en_cours"
+    "$poser" || true
   '';
 in
 {
   options.bureau.poserFond = lib.mkOption {
     type = lib.types.package;
     internal = true;
-    description = "Pose le fond (greeter Noctalia + panorama hyprlax).";
+    description = "Pose le fond (greeter Noctalia + hyprlax).";
   };
 
   config = {
     bureau.poserFond = poserFond;
-    home.packages = [ fondsValmorel poserFond pkgs.hyprlax ];
+    home.packages = [ fondsValmorel fondBureau poserFond pkgs.hyprlax ];
 
     xdg.configFile."hyprlax/hyprlax.toml".text = ''
       [global]
@@ -253,13 +344,28 @@ in
 
     systemd.user.services.hyprlax = {
       Unit = {
-        Description = "Fond panorama : défile avec les bureaux";
+        Description = "Fond panorama Valmorel";
         After = [ "graphical-session.target" ];
         PartOf = [ "graphical-session.target" ];
         ConditionEnvironment = "WAYLAND_DISPLAY";
       };
       Service = {
         ExecStart = "${hyprlaxDemarre}";
+        Restart = "on-failure";
+        RestartSec = "2";
+      };
+      Install.WantedBy = [ "graphical-session.target" ];
+    };
+
+    systemd.user.services.fond-bureaux = {
+      Unit = {
+        Description = "Fond webcam selon le bureau Hyprland";
+        After = [ "hyprlax.service" "graphical-session.target" ];
+        PartOf = [ "graphical-session.target" ];
+        ConditionEnvironment = "WAYLAND_DISPLAY";
+      };
+      Service = {
+        ExecStart = lib.getExe fondBureaux;
         Restart = "on-failure";
         RestartSec = "2";
       };
@@ -286,7 +392,6 @@ in
       Install.WantedBy = [ "timers.target" ];
     };
 
-    # À l'ouverture de session : la webcam de l'heure, sans attendre le prochain passage.
     systemd.user.services.noctalia.Service.ExecStartPost =
       "${pkgs.bash}/bin/sh -c 'sleep 3; ${lib.getExe fondsValmorel} || true'";
   };
