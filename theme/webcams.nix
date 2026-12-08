@@ -6,9 +6,9 @@
 # et le fond déjà en place reste. Saint-François-Longchamp village, Combelouvière
 # et Doucy sont absents de la page affichée (hors Valmorel, ou masqués).
 #
-# Le fond est un panorama entier (plus de recadrage 16:9). hyprlax le fait défiler
-# horizontalement avec les bureaux 1→10 : le bureau 1 montre la gauche de la vallée,
-# le 10 la droite.
+# Le fond est le panorama entier, montré en 16:9 (même cadrage qu'avant : la hauteur
+# remplit l'écran). hyprlax le fait défiler : le bureau 1 est le début de la vallée,
+# le bureau 4 l'autre bord. Les bureaux 5–10 restent sur la dernière vue.
 { config, lib, pkgs, ... }:
 
 let
@@ -29,8 +29,11 @@ let
   cacheDir = "${config.home.homeDirectory}/.cache/fonds-valmorel";
   currentFond = "${cacheDir}/current.jpg";
   fondSaison = config.bureau.fonds.jour;
-  # 10 bureaux (SUPER+chiffres). Le panorama est parcouru d'un bord à l'autre.
-  bureaux = 10;
+  # Nombre de bureaux pour traverser le panorama (1 = gauche, N = droite).
+  # Les bureaux suivants restent sur le bord droit. 4 ≈ un saut d'écran par Super+chiffre.
+  bureauxParcours = 4;
+  # On ne colle pas aux bords bruts du JPEG (souvent moins composés que le centre).
+  inset = 0.06;
 
   poserFond = pkgs.writeShellScriptBin "poser-fond" ''
     set -u
@@ -58,34 +61,11 @@ let
       "$noctalia" msg wallpaper-set "$current" || true
     fi
 
-    # Décalage par bureau : toute la largeur « en trop » du panorama (fit cover)
-    # est parcourue entre le bureau 1 (gauche) et le bureau ${toString bureaux} (droite).
-    mon_w=1920
-    mon_h=1080
-    if command -v hyprctl >/dev/null && [ -n "''${HYPRLAND_INSTANCE_SIGNATURE:-}" -o -n "''${WAYLAND_DISPLAY:-}" ]; then
-      lu=$(hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.focused==true) | "\(.width) \(.height)"' | head -1 || true)
-      if [ -n "$lu" ]; then
-        mon_w=''${lu%% *}
-        mon_h=''${lu##* }
-      fi
-    fi
-    read -r img_w img_h < <(magick identify -format '%w %h' "$current")
-    shift_pct=$(awk -v iw="$img_w" -v ih="$img_h" -v mw="$mon_w" -v mh="$mon_h" -v n=${toString bureaux} 'BEGIN {
-      if (iw < 1 || ih < 1 || mw < 1 || mh < 1) { print "0.30"; exit }
-      sw = mw / iw
-      sh = mh / ih
-      s = (sw > sh) ? sw : sh
-      extra = iw * s - mw
-      if (extra < 8) { print "0.02"; exit }
-      pct = extra / (n - 1) / mw
-      if (pct < 0.02) pct = 0.02
-      if (pct > 1.50) pct = 1.50
-      printf "%.4f", pct
-    }')
-
+    # hyprlax : « shift » ≤ 10 = pourcent d'écran (0.8 = 0,8 %, trop petit).
+    # On passe par shift_pixels (max 1000) pour de vrais sauts : le panorama
+    # se traverse en ${toString bureauxParcours} bureaux.
     if "$hyprlax" ctl status >/dev/null 2>&1; then
       "$hyprlax" ctl reload || true
-      "$hyprlax" ctl set shift "$shift_pct" || true
       id=$("$hyprlax" ctl list --json 2>/dev/null | jq -r '.[0].id // empty' || true)
       [ -z "$id" ] && id=1
       "$hyprlax" ctl modify "$id" fit cover || true
@@ -93,6 +73,18 @@ let
       "$hyprlax" ctl modify "$id" align_x 0 || true
       "$hyprlax" ctl modify "$id" align_y 0.5 || true
       "$hyprlax" ctl modify "$id" visible true || true
+      "$hyprlax" ctl set parallax.max_offset_px.x 100000 || true
+      margin=$("$hyprlax" ctl computed 2>/dev/null | awk '/^margin_px/{print $2; exit}')
+      [ -z "$margin" ] && margin=700
+      px=$(awk -v m="$margin" -v n=${toString bureauxParcours} -v inset=${toString inset} 'BEGIN {
+        span = 2 * m * (1 - 2 * inset)
+        if (n < 2) n = 2
+        p = span / (n - 1)
+        if (p > 1000) p = 1000
+        if (p < 80) p = 80
+        printf "%.0f", p
+      }')
+      "$hyprlax" ctl set shift_pixels "$px" || true
     fi
   '';
 
@@ -240,7 +232,7 @@ in
       [global]
       fps = 60
       duration = 0.6
-      shift = 0.30
+      shift = 0
       easing = "cubic"
       vsync = true
 
