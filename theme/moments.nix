@@ -21,11 +21,8 @@ let
     case "$moment" in
       ${lib.concatStrings (lib.mapAttrsToList (m: p: "${m}) fond=${p} ;;\n      ") cfg.fonds)}*) echo "usage : fond-du-moment [auto|aube|jour|soir|nuit]" >&2; exit 1 ;;
     esac
-    noctalia=${lib.getExe config.programs.noctalia.package}
-    if [ "$($noctalia msg wallpaper-get 2>/dev/null || true)" != "$fond" ]; then
-      echo "Fond : $moment"
-      $noctalia msg wallpaper-set "$fond"
-    fi
+    echo "Fond : $moment"
+    ${lib.getExe config.bureau.poserFond} "$fond"
   '';
 in
 {

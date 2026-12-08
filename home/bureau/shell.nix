@@ -80,7 +80,10 @@ in
       notification = { position = "top_right"; width = 380; };
       osd.position = "bottom_center";
 
+      # Le bureau est dessiné par hyprlax (panorama qui défile avec les bureaux).
+      # Noctalia garde le chemin pour le greeter ; il ne peint plus le fond lui-même.
       wallpaper = {
+        enabled = false;
         transition = [ "fade" "disc" ];
         transition_duration = 1200.0;
       };

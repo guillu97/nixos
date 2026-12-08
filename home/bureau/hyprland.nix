@@ -106,6 +106,8 @@ in
       hl.window_rule({ name = "dialogues", match = { title = "^(Ouvrir un fichier|Enregistrer sous|Open File|Save As).*$" }, float = true, center = true })
       -- Flou derrière la barre et les panneaux Noctalia
       hl.layer_rule({ name = "noctalia", match = { namespace = "^(noctalia-(bar|panel|launcher|notification|osd).*)$" }, blur = true, ignore_alpha = 0.3 })
+      -- Fond panorama : pas de flou, l'animation de défilement est celle de hyprlax
+      hl.layer_rule({ name = "hyprlax", match = { namespace = "^(hyprlax.*)$" }, blur = false })
 
       -- ---------- Raccourcis ----------
       local noctalia = function(cmd) return hl.dsp.exec_cmd("noctalia msg " .. cmd) end
