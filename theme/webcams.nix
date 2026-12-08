@@ -3,10 +3,11 @@
 # Skaping : le JPEG sans /large/ (et /hd/ en repli) est le panorama complet (~14 000×2160).
 # Webcam-HD : dernière image « mega » (souvent 7–10 000 px de large).
 #
-# Affectation des bureaux (tourne chaque heure, pour que 1–2 ne soit pas toujours Mottet) :
-#   1–2, 3–4, 5–6, 7–8, 9–10 = cinq webcams, deux cadrages 16:9 par panorama.
-# Impair → pair : même montagne, l'autre côté de la vallée.
-# Pair → impair suivant : nouvelle webcam.
+# Affectation des bureaux, recalculée chaque heure :
+#   1–2 = la webcam « de l'heure » : préférée pour le moment (nuit → Mottet et
+#   les panoramas étoilés) et encore en direct (on écarte une vue de jour
+#   affichée la nuit, comme Lanchettes figée).
+#   3–4, 5–6, 7–8, 9–10 = les autres webcams, deux cadrages 16:9 chacune.
 { config, lib, pkgs, ... }:
 
 let
@@ -279,7 +280,7 @@ let
     ordre=(mottet biollene planchamp lanchettes frene village)
     dispo=()
     for nom in "''${ordre[@]}"; do
-      grep -qx "$nom" "$ok" && dispo+=("$nom")
+      [ -f "$cache/$nom.jpg" ] && dispo+=("$nom")
     done
     nd=''${#dispo[@]}
     if [ "$nd" -lt 1 ]; then
@@ -287,17 +288,76 @@ let
       exit 0
     fi
 
+    t=$((10#$(date +%H%M)))
+    if   [ $t -ge $((10#${config.bureau.heures.nuit})) ] || [ $t -lt $((10#${config.bureau.heures.aube})) ]; then moment=nuit
+    elif [ $t -lt $((10#${config.bureau.heures.jour})) ]; then moment=aube
+    elif [ $t -lt $((10#${config.bureau.heures.soir})) ]; then moment=jour
+    else moment=soir
+    fi
+    case "$moment" in
+      nuit) prefs=(mottet planchamp biollene frene village lanchettes) ;;
+      aube) prefs=(mottet planchamp biollene lanchettes frene village) ;;
+      jour) prefs=(lanchettes biollene planchamp village mottet frene) ;;
+      soir) prefs=(planchamp mottet biollene lanchettes frene village) ;;
+    esac
+
+    # Une image trop claire la nuit (ou trop sombre le jour) n'est plus la vue live.
+    en_direct() {
+      local nom="$1" mean
+      mean=$(magick "$cache/$nom.jpg" -colorspace Gray -format '%[fx:mean]' info: 2>/dev/null || echo 0)
+      echo "  $nom luminosité $mean" >&2
+      case "$moment" in
+        nuit) awk -v m="$mean" 'BEGIN{exit !(m < 0.42)}' ;;
+        jour) awk -v m="$mean" 'BEGIN{exit !(m > 0.12)}' ;;
+        *)    awk -v m="$mean" 'BEGIN{exit !(m > 0.03 && m < 0.72)}' ;;
+      esac
+    }
+
+    bons=()
+    for nom in "''${prefs[@]}"; do
+      local_ok=0
+      for d in "''${dispo[@]}"; do [ "$d" = "$nom" ] && local_ok=1; done
+      [ "$local_ok" = 1 ] || continue
+      if en_direct "$nom"; then
+        bons+=("$nom")
+      else
+        echo "hors-direct $nom ($moment)" >&2
+      fi
+    done
+    [ "''${#bons[@]}" -ge 1 ] || bons=("''${dispo[@]}")
+
     h=$((10#$(date +%H)))
+    hero="''${bons[$(( h % ''${#bons[@]} ))]}"
+
+    reste=()
+    for nom in "''${prefs[@]}" "''${dispo[@]}"; do
+      [ "$nom" = "$hero" ] && continue
+      deja=0
+      for r in "''${reste[@]}"; do [ "$r" = "$nom" ] && deja=1; done
+      [ "$deja" = 1 ] && continue
+      vu=0
+      for d in "''${dispo[@]}"; do [ "$d" = "$nom" ] && vu=1; done
+      [ "$vu" = 1 ] || continue
+      reste+=("$nom")
+    done
+
     : > "${affectation}"
-    pair=0
+    echo "1 $hero 0" >> "${affectation}"
+    echo "2 $hero 1" >> "${affectation}"
+    nr=''${#reste[@]}
+    pair=1
     while [ "$pair" -lt 5 ]; do
-      nom="''${dispo[$(( (h + pair) % nd ))]}"
+      if [ "$nr" -ge 1 ]; then
+        nom="''${reste[$(( (pair - 1 + h) % nr ))]}"
+      else
+        nom="$hero"
+      fi
       echo "$((pair * 2 + 1)) $nom 0" >> "${affectation}"
       echo "$((pair * 2 + 2)) $nom 1" >> "${affectation}"
       pair=$((pair + 1))
     done
 
-    choisi="''${dispo[$(( h % nd ))]}"
+    choisi="$hero"
     stamp=$(date +%Y%m%d%H)
     cp -f "$cache/$choisi.jpg" "$cache/$stamp-$choisi.jpg"
     find "$cache" -maxdepth 1 -name '20*.jpg' -mtime +2 -delete
