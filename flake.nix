@@ -23,9 +23,21 @@
     };
     #chat gpt desktop
     chatgpt-desktop.url = "github:B-Shinchan/chatgpt-desktop-nixos";
+    lanzaboote = {
+      url = "github:nix-community/lanzaboote/v1.2.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
 
-  outputs = { nixpkgs, home-manager, stylix, grok-build-nix, grok-bot, chatgpt-desktop, ... }: {
+  outputs = { nixpkgs, home-manager, stylix, grok-build-nix, grok-bot, chatgpt-desktop, lanzaboote, ... }:
+  let
+    laptopModules = [
+      ./hosts/laptop/hardware-configuration.nix
+      ./hosts/laptop/configuration.nix
+      (import ./common/desktop.nix { inherit home-manager stylix; })
+      ./common/reboot-windows-systemd.nix
+    ];
+  in {
     nixosConfigurations.neyqoh-pc = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       modules = [
@@ -51,6 +63,21 @@
           services.gnome.gnome-keyring.enable = true;
           security.pam.services.login.enableGnomeKeyring = true;
         }
+      ];
+    };
+
+    # Première installation, avec systemd-boot et Secure Boot temporairement désactivé.
+    nixosConfigurations.neyqoh-laptop-bootstrap = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = laptopModules;
+    };
+
+    # Profil final : activer après le premier démarrage et la création des clés sbctl.
+    nixosConfigurations.neyqoh-laptop = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = laptopModules ++ [
+        lanzaboote.nixosModules.lanzaboote
+        ./hosts/laptop/secure-boot.nix
       ];
     };
   };

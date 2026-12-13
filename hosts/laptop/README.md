@@ -14,24 +14,30 @@ indique un Core i7-9750H ; à confirmer sur cette machine avant de figer les dé
 
 Référence : [fiche technique MSI GL75](https://www.msi.com/Laptop/GL75-9SX/Specification).
 
-Ce dossier ne contient volontairement pas encore de configuration NixOS installable :
-le SKU régional exact, le mode de démarrage, la disposition finale des partitions et
-leurs UUID restent à relever sur cette machine.
+Le portable démarre en UEFI avec Secure Boot activé et TPM prêt. Les GPU confirmés
+depuis l'installateur sont l'Intel UHD 630 (`0000:00:02.0`, `8086:3e9b`) et la NVIDIA
+GeForce RTX 2070 Mobile (`0000:01:00.0`, `10de:1f10`). La configuration utilise Intel
+par défaut et PRIME offload (`nvidia-offload <commande>`) pour réveiller la NVIDIA
+uniquement pour les applications qui en ont besoin. Le SKU régional exact reste à
+confirmer.
 
 ## Inventaire communiqué
 
-Il n’y a qu’un seul disque physique. Le disque 0 présente actuellement une partition
-EFI de 300 Mo, deux partitions de récupération (987 Mo et 19,47 Go) et le volume C: de
-933,02 Go, chiffré avec BitLocker, dont 226,04 Go sont libres. Les tailles visibles
-totalisent environ 954 Go, soit un SSD commercialisé comme 1 To.
+Le SSD interne est le Samsung NVMe `MZVLB1T0HALR-00000` (`/dev/nvme0n1`, 953,9 Gio).
+Le disque externe Seagate d'environ 1 To qui contient Ventoy apparaît comme
+`/dev/sda` : ne jamais le choisir comme destination d'installation. Le relevé récent
+depuis l'ISO montre une EFI de 200 Mio, une MSR de 16 Mio, un Windows BitLocker de
+149,1 Gio et une partition NTFS de récupération de 906 Mio ; il ne montre pas la
+partition de récupération de 19,47 Go précédemment signalée. Vérifier la table complète
+avant de repartitionner. Ces partitions seront supprimées lors de la clean install.
 
 ## Intention de partitionnement
 
-Installer Windows 11 en premier, en UEFI, sur une partition NTFS dédiée ; garder sa
-partition EFI et ses partitions de récupération. Installer ensuite NixOS dans l’espace
-restant, en réutilisant l’EFI sans la formater. La taille Windows proposée est d’environ
-150 Go. L’installateur Windows créera ses partitions système ; l’espace restant (environ
-800 Go) sera alloué à NixOS. Riot indique 16 Go d’espace libre pour League of Legends et
+Installer Windows 11 en premier, en UEFI/GPT. Prévoir une partition EFI FAT32 de 1 Gio
+pour Windows et Lanzaboote, une MSR de 16 Mio, C: de 150 Gio, puis les partitions de
+récupération Windows créées par l’installateur. Installer ensuite NixOS dans l’espace
+restant (environ 800 Gio), en réutilisant l’EFI sans la formater. Riot indique 16 Go
+d’espace libre pour League of Legends et
 Microsoft demande au moins 64 Go pour Windows 11 : ce
 sont des minima, donc la partition doit garder de la marge pour les mises à jour et les
 fichiers temporaires. [Exigences LoL](https://support.riotgames.com/en-us/league-of-legends/performance/minimum-and-recommended-system-requirements-league-of-legends/),
@@ -49,19 +55,17 @@ les deux systèmes partageront l’unique SSD de 1 To.
 ## Couche commune déjà disponible
 
 `../../common/desktop.nix` assemble Home Manager, Hyprland, Stylix, le thème saisonnier
-et les applications définies dans `../../home`. Les choix propres au portable devront
-rester dans ses modules d’hôte : matériel généré, démarrage, système de fichiers,
-GPU hybride RTX 2070 / Intel, alimentation et réseau. La RTX 2070 est confirmée pour
-la gamme 9SFK, mais le routage Optimus et le GPU Intel exact doivent être relevés sur
-le portable au démarrage de l’installateur.
+et les applications définies dans `../../home`. La cible `neyqoh-laptop-bootstrap`
+installe d’abord systemd-boot ; la cible `neyqoh-laptop` active ensuite Lanzaboote et
+Secure Boot. `../../common/reboot-windows-systemd.nix` fournit l’application qui choisit
+Windows pour un seul démarrage avec un délai de menu d’une seconde.
 
-## Avant de créer la cible du flake
+La configuration matérielle `hardware-configuration.nix` est un gabarit à remplacer
+par la sortie réelle de `nixos-generate-config` après partitionnement et formatage.
 
-Depuis l’installateur NixOS démarré sur le portable, relever la configuration matérielle
-avec `nixos-generate-config`, puis vérifier les partitions EFI, racine et swap avant de
-les décrire. Ne pas réutiliser `hosts/neyqoh-pc/hardware-configuration.nix` ni
-`hosts/neyqoh-pc/disques.nix`.
+## Préparation de l'installation
 
-Une fois l’inventaire des disques et le partitionnement décidés, créer
-`configuration.nix` et `hardware-configuration.nix` dans ce dossier, puis ajouter une
-cible `laptop` au flake.
+Ne pas réutiliser `hosts/neyqoh-pc/hardware-configuration.nix` ni
+`hosts/neyqoh-pc/disques.nix`. Garder les clés Secure Boot dans `/var/lib/sbctl` sur le
+portable et en faire une sauvegarde privée hors dépôt. Avant de modifier Secure Boot,
+suspendre BitLocker ; le réactiver après avoir vérifié que Windows et NixOS démarrent.
