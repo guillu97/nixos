@@ -68,6 +68,24 @@
         "type": "github"
       }
     },
+    "chatgpt-desktop": {
+      "inputs": {
+        "nixpkgs": "nixpkgs"
+      },
+      "locked": {
+        "lastModified": 1796560487,
+        "narHash": "sha256-v2nku+45ftoFkdT2t2zGOEOd9Qu4dYLIrz+HQL3/52U=",
+        "owner": "B-Shinchan",
+        "repo": "chatgpt-desktop-nixos",
+        "rev": "ee14bb1f1041530d14e3eb519b2f43af7e0f9791",
+        "type": "github"
+      },
+      "original": {
+        "owner": "B-Shinchan",
+        "repo": "chatgpt-desktop-nixos",
+        "type": "github"
+      }
+    },
     "firefox-gnome-theme": {
       "flake": false,
       "locked": {
@@ -202,6 +220,22 @@
     },
     "nixpkgs": {
       "locked": {
+        "lastModified": 1796087880,
+        "narHash": "sha256-P2MPChVGraSc3Lt8RCUpTwu07reSinLxqmVV/rzq2io=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "c555305170f8bdcc9d420912c04cdf3d6d61d08c",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixpkgs_2": {
+      "locked": {
         "lastModified": 1791956154,
         "narHash": "sha256-jBYGPi4udQ9uo4KQp9m2J0546nJVQitG15gvZSaVVAs=",
         "owner": "NixOS",
@@ -243,10 +277,11 @@
     },
     "root": {
       "inputs": {
+        "chatgpt-desktop": "chatgpt-desktop",
         "grok-bot": "grok-bot",
         "grok-build-nix": "grok-build-nix",
         "home-manager": "home-manager",
-        "nixpkgs": "nixpkgs",
+        "nixpkgs": "nixpkgs_2",
         "stylix": "stylix"
       }
     },

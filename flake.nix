@@ -21,18 +21,18 @@
       url = "github:jordangarrison/grok-bot-flake";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    #chat gpt desktop
+    chatgpt-desktop.url = "github:B-Shinchan/chatgpt-desktop-nixos";
   };
 
-  outputs = { nixpkgs, home-manager, stylix, grok-build-nix, grok-bot, ... }: {
+  outputs = { nixpkgs, home-manager, stylix, grok-build-nix, grok-bot, chatgpt-desktop, ... }: {
     nixosConfigurations.neyqoh-pc = nixpkgs.lib.nixosSystem {
       system = "x86_64-linux";
       modules = [
         ./hosts/neyqoh-pc/hardware-configuration.nix
         ./hosts/neyqoh-pc/configuration.nix
         ./hosts/neyqoh-pc/disques.nix
-        home-manager.nixosModules.home-manager
-        stylix.nixosModules.stylix
-        ./theme
+        (import ./common/desktop.nix { inherit home-manager stylix; })
         ({ pkgs, ... }: {
           environment.systemPackages = [
             grok-build-nix.packages.${pkgs.stdenv.hostPlatform.system}.grok
@@ -42,10 +42,14 @@
           ];
         })
         {
-          home-manager.useGlobalPkgs = true;
-          home-manager.useUserPackages = true;
-          home-manager.backupFileExtension = "sauvegarde";
-          home-manager.users.neyqoh = import ./home;
+          nixpkgs.config.allowUnfree = true;
+
+          environment.systemPackages = [
+            chatgpt-desktop.packages.x86_64-linux.default
+          ];
+
+          services.gnome.gnome-keyring.enable = true;
+          security.pam.services.login.enableGnomeKeyring = true;
         }
       ];
     };
