@@ -31,11 +31,22 @@
 
   outputs = { nixpkgs, home-manager, stylix, grok-build-nix, grok-bot, chatgpt-desktop, lanzaboote, ... }:
   let
+    aiApplications = { pkgs, ... }: {
+      environment.systemPackages = [
+        chatgpt-desktop.packages.x86_64-linux.default
+        grok-build-nix.packages.${pkgs.stdenv.hostPlatform.system}.grok
+        (pkgs.callPackage ./pkgs/grok-bot.nix {
+          grok-bot = grok-bot.packages.${pkgs.stdenv.hostPlatform.system}.grok-bot;
+        })
+      ];
+    };
+
     laptopModules = [
       ./hosts/laptop/hardware-configuration.nix
       ./hosts/laptop/configuration.nix
       (import ./common/desktop.nix { inherit home-manager stylix; })
       ./common/reboot-windows-systemd.nix
+      aiApplications
     ];
   in {
     nixosConfigurations.neyqoh-pc = nixpkgs.lib.nixosSystem {
@@ -45,20 +56,9 @@
         ./hosts/neyqoh-pc/configuration.nix
         ./hosts/neyqoh-pc/disques.nix
         (import ./common/desktop.nix { inherit home-manager stylix; })
-        ({ pkgs, ... }: {
-          environment.systemPackages = [
-            grok-build-nix.packages.${pkgs.stdenv.hostPlatform.system}.grok
-            (pkgs.callPackage ./pkgs/grok-bot.nix {
-              grok-bot = grok-bot.packages.${pkgs.stdenv.hostPlatform.system}.grok-bot;
-            })
-          ];
-        })
+        aiApplications
         {
           nixpkgs.config.allowUnfree = true;
-
-          environment.systemPackages = [
-            chatgpt-desktop.packages.x86_64-linux.default
-          ];
 
           services.gnome.gnome-keyring.enable = true;
           security.pam.services.login.enableGnomeKeyring = true;
