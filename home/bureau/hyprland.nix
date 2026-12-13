@@ -159,4 +159,3 @@ in
 
   imports = [ ./shell.nix ./terminal.nix ];
 }
-tree e4a81f2bea88cf7a60a89e8e3ce539edc8824627
