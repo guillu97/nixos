@@ -19,6 +19,8 @@ Le dépôt se trouve dans `~/nixos` (copie de travail, suivie par git). Depuis c
 - Mettre à jour : `nix flake update` puis rebuild
 - Retour arrière : `sudo nixos-rebuild switch --rollback` (ou choisir une génération au démarrage)
 
+`/etc/nixos` ne contient plus rien (gabarit de l'installateur retiré, il reste un `LISEZMOI.md`) : toujours passer par `--flake`.
+
 ## Personnalisation du bureau (Hyprland)
 - Couleurs, polices, curseur, fond : `theme/` (Stylix, ne pas coder de couleur en dur : `config.lib.stylix.colors` et `config.bureau.accent`). Fenêtres et raccourcis : `home/bureau/hyprland.nix`. Plan complet : `docs/plan-bureau.md`.
 - Saisons : hiver = config de base, printemps/été/automne = spécialisations Home Manager. `saison` (auto selon la date) ou `saison automne` pour essayer ; `saisonForcee` dans `theme/default.nix` pour figer.
