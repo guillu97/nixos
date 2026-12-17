@@ -38,6 +38,14 @@
 
   services.gnome.gnome-keyring.enable = true;
   security.pam.services.login.enableGnomeKeyring = true;
+  # sudo sans mot de passe pour neyqoh : les IA (Claude Code, Grok) lancent rebuilds et commandes root seules.
+  # Contrepartie : tout programme lancé par neyqoh peut devenir root.
+  security.sudo.extraRules = [
+    {
+      users = [ "neyqoh" ];
+      commands = [ { command = "ALL"; options = [ "NOPASSWD" ]; } ];
+    }
+  ];
   security.polkit.enable = true;
   security.rtkit.enable = true;
   services.pipewire = {

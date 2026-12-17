@@ -419,10 +419,7 @@ in
   # ---------- Réseau ----------
   networking.hostName = "neyqoh-pc";
   networking.networkmanager.enable = true;
-  services.tailscale.enable = true;
-  # Opérateur : l'icône de la barre (tailscale systray) peut connecter/déconnecter sans sudo.
-  services.tailscale.extraSetFlags = [ "--operator=neyqoh" ];
-  networking.firewall.trustedInterfaces = [ "tailscale0" ];
+  # Tailscale : module commun, `common/tailscale.nix`.
   # Suivi du visage iPhone (Waidayo / VMC) vers VSeeFace : 39539 = réception VMC
   # de VSeeFace, 39540 = port par défaut de Waidayo ; 49983 = iFacialMocap.
   networking.firewall.allowedUDPPorts = [ 39539 39540 49983 ];
@@ -639,20 +636,15 @@ in
 
   # Exécuter les binaires génériques (outils téléchargés, AppImage…)
   programs.nix-ld.enable = true;
-  services.flatpak.enable = true;
   programs.appimage = {
     enable = true;
     binfmt = true;
   };
 
   # ---------- Jeux ----------
-  programs.steam = {
-    enable = true;
-    remotePlay.openFirewall = true;
-    gamescopeSession.enable = true;
-    extraCompatPackages = [ pkgs.proton-ge-bin ];
-  };
-  programs.gamemode.enable = true;
+  # Steam, Proton-GE et gamemode : common/logiciels.nix. Ici, seule la session
+  # gamescope (Big Picture via Sunshine, propre à cette machine).
+  programs.steam.gamescopeSession.enable = true;
 
   # Streaming : Sunshine (serveur). Sans écran branché, ecran-virtuel (plus bas)
   # présente la prise HDMI comme connectée pour que la capture KMS ait une image.

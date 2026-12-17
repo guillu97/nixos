@@ -45,6 +45,8 @@
       ./hosts/laptop/hardware-configuration.nix
       ./hosts/laptop/configuration.nix
       (import ./common/desktop.nix { inherit home-manager stylix; })
+      ./common/logiciels.nix
+      ./common/tailscale.nix
       ./common/reboot-windows-systemd.nix
       aiApplications
     ];
@@ -56,6 +58,8 @@
         ./hosts/neyqoh-pc/configuration.nix
         ./hosts/neyqoh-pc/disques.nix
         (import ./common/desktop.nix { inherit home-manager stylix; })
+        ./common/logiciels.nix
+        ./common/tailscale.nix
         aiApplications
         {
           nixpkgs.config.allowUnfree = true;
