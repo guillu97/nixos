@@ -44,6 +44,7 @@
     laptopModules = [
       ./hosts/laptop/hardware-configuration.nix
       ./hosts/laptop/configuration.nix
+      ./hosts/laptop/jeux.nix
       (import ./common/desktop.nix { inherit home-manager stylix; })
       ./common/logiciels.nix
       ./common/tailscale.nix
