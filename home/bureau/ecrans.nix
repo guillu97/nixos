@@ -11,6 +11,47 @@
 let
   outils = lib.makeBinPath (with pkgs; [ hyprland jq fuzzel libnotify coreutils ]);
 
+  c = config.lib.stylix.colors;
+  accent = config.bureau.accent;
+
+  # Allure du menu : palette Stylix de la saison, et les mêmes codes visuels que les fenêtres
+  # Hyprland (coins à 14, bordure de 2 à la couleur d'accent). Le flou derrière vient d'une
+  # layer_rule sur le namespace « launcher » (hyprland.nix). Couleurs en RRGGBBAA, sans #.
+  # Fichier XDG plutôt que chemin du store figé dans le script : `home.packages` est servi par
+  # /etc/profiles/per-user, que l'activation d'une spécialisation de saison ne régénère pas. Un
+  # fichier de config, lui, est relié à chaque changement de saison — le menu suit donc l'accent,
+  # exactement comme hyprland.lua.
+  menuIni = "${config.xdg.configHome}/fuzzel/ecrans.ini";
+
+  menuIniTexte = ''
+    font=Inter:size=14,JetBrainsMono Nerd Font:size=14
+    prompt=󰍹  
+    placeholder=Mode d'affichage
+    icons-enabled=no
+    match-mode=fuzzy
+    width=30
+    horizontal-pad=22
+    vertical-pad=18
+    inner-pad=12
+    line-height=30
+
+    [colors]
+    background=${c.base00}e6
+    text=${c.base05}ff
+    prompt=${c.base04}ff
+    input=${c.base05}ff
+    match=${accent}ff
+    selection=${accent}ff
+    selection-text=${c.base00}ff
+    selection-match=${c.base00}ff
+    counter=${c.base03}ff
+    border=${accent}ff
+
+    [border]
+    width=2
+    radius=14
+  '';
+
   ecrans = pkgs.writeShellScriptBin "ecrans" ''
     set -u
     export PATH="${outils}:$PATH"
@@ -61,24 +102,22 @@ let
     mode=''${1:-menu}
 
     if [ "$mode" = menu ]; then
+      # Glyphes Nerd Font : portable, duplication, deux écrans côte à côte, écran seul.
+      entrees="󰌢   Écran du PC uniquement
+󰆏   Dupliquer
+󰍺   Étendre
+󰍹   Deuxième écran uniquement"
+      lignes=4
       if [ "$interne_mort" = 1 ]; then
-        entrees="Dupliquer
-Étendre
-Deuxième écran uniquement"
+        entrees=$(printf '%s\n' "$entrees" | tail -n +2)
         lignes=3
-      else
-        entrees="Écran du PC uniquement
-Dupliquer
-Étendre
-Deuxième écran uniquement"
-        lignes=4
       fi
-      choix=$(printf '%s\n' "$entrees" | fuzzel --dmenu --lines "$lignes" --prompt "Écrans  ") || exit 0
+      choix=$(printf '%s\n' "$entrees" | fuzzel --config "${menuIni}" --dmenu --lines "$lignes") || exit 0
       case "$choix" in
-        "Écran du PC uniquement")    mode=principal ;;
-        "Dupliquer")                 mode=dupliquer ;;
-        "Étendre")                   mode=etendre ;;
-        "Deuxième écran uniquement") mode=externe ;;
+        *"Écran du PC uniquement")    mode=principal ;;
+        *"Dupliquer")                 mode=dupliquer ;;
+        *"Étendre")                   mode=etendre ;;
+        *"Deuxième écran uniquement") mode=externe ;;
         *) exit 0 ;;
       esac
     fi
@@ -150,4 +189,5 @@ in
   };
 
   config.home.packages = [ ecrans ];
+  config.xdg.configFile."fuzzel/ecrans.ini".text = menuIniTexte;
 }
