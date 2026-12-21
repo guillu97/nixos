@@ -38,8 +38,15 @@ in
             exit 0
           fi
           hyprctl output create headless
-          hyprctl keyword monitor "HEADLESS-1,1920x1080@60,0x0,1"
+          # Config en Lua : `hyprctl keyword` est refusé, il faut passer par `hyprctl eval`.
+          hyprctl eval 'hl.monitor({ output = "HEADLESS-1", mode = "1920x1080@60", position = "0x0", scale = 1 })'
         ''}")
+        ${lib.optionalString (config.bureau.modeEcran != null) ''
+        -- Mode d'affichage imposé par la machine (bureau.modeEcran) : voir ecrans.nix.
+          hl.exec_cmd("${pkgs.writeShellScript "ecran-mode-par-defaut" ''
+          sleep 2
+          exec ecrans ${config.bureau.modeEcran}
+        ''}")''}
       end)
       -- Clavier : AZERTY (fr) puis QWERTY (us). Les raccourcis restent calés sur le fr.
       -- Super + Espace bascule entre les deux dispositions. Verr Num est allumé à l'ouverture.
@@ -126,7 +133,9 @@ in
       hl.bind(mod .. " + Q", hl.dsp.window.close())
       hl.bind(mod .. " + F", hl.dsp.window.fullscreen())
       hl.bind(mod .. " + V", hl.dsp.window.float({ action = "toggle" }))
-      hl.bind(mod .. " + P", hl.dsp.window.pseudo())
+      -- Super + P : menu des écrans, comme Windows + P (voir ecrans.nix). Pseudo-tuilage : Super + Maj + P.
+      hl.bind(mod .. " + P",         hl.dsp.exec_cmd("ecrans"))
+      hl.bind(mod .. " + SHIFT + P", hl.dsp.window.pseudo())
       hl.bind(mod .. " + J", hl.dsp.layout("togglesplit"))
       hl.bind(mod .. " + SHIFT + E", hl.dsp.exit())
       hl.bind(mod .. " + left",  hl.dsp.focus({ direction = "left" }))
@@ -157,5 +166,5 @@ in
     '';
   };
 
-  imports = [ ./shell.nix ./terminal.nix ];
+  imports = [ ./shell.nix ./terminal.nix ./ecrans.nix ];
 }

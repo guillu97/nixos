@@ -69,3 +69,16 @@ Ne pas réutiliser `hosts/neyqoh-pc/hardware-configuration.nix` ni
 `hosts/neyqoh-pc/disques.nix`. Garder les clés Secure Boot dans `/var/lib/sbctl` sur le
 portable et en faire une sauvegarde privée hors dépôt. Avant de modifier Secure Boot,
 suspendre BitLocker ; le réactiver après avoir vérifié que Windows et NixOS démarrent.
+
+## Écran intégré hors service
+
+La dalle 17,3 pouces du portable n'affiche plus rien (noir, rétroéclairage éteint) : la machine
+s'utilise sur un écran branché en HDMI. Le compositeur voit toujours `eDP-1` comme une sortie
+valide en 1920x1080@144, elle est simplement invisible. La session s'ouvre donc en **duplication**
+(`bureau.modeEcran = "dupliquer"` dans `configuration.nix`) pour que tout le bureau tienne sur
+l'écran externe, et `bureau.ecranInterneMort = true` retire du menu Super + P le mode
+« écran du PC uniquement », qui couperait la seule sortie encore visible.
+
+Si rien ne s'affiche après le démarrage, l'écran externe n'était probablement pas branché au
+moment de l'ouverture de session : le brancher puis lancer `ecrans dupliquer` à l'aveugle, ou
+passer par Ctrl+Alt+F2 et une console.

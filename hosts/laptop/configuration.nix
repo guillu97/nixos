@@ -36,6 +36,11 @@
   };
   services.displayManager.defaultSession = "hyprland";
 
+  # Dalle intégrée morte (noir, rétroéclairage HS) : tout passe par l'écran branché en HDMI, que l'on
+  # duplique pour voir le bureau en entier. Super + P change de mode à la volée (home/bureau/ecrans.nix).
+  home-manager.users.neyqoh.bureau.ecranInterneMort = true;
+  home-manager.users.neyqoh.bureau.modeEcran = "dupliquer";
+
   services.gnome.gnome-keyring.enable = true;
   security.pam.services.login.enableGnomeKeyring = true;
   # sudo sans mot de passe pour neyqoh : les IA (Claude Code, Grok) lancent rebuilds et commandes root seules.
