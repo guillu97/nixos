@@ -25,8 +25,9 @@ let
 
   menuIniTexte = ''
     font=Inter:size=14,JetBrainsMono Nerd Font:size=14
-    prompt=󰍹  
-    placeholder=Mode d'affichage
+    # Pas de boîte de recherche : trois ou quatre choix, rien à filtrer. Le titre passe par --mesg
+    # et rappelle le mode en cours, que le script présélectionne aussi (--select-index).
+    hide-prompt=yes
     icons-enabled=no
     match-mode=fuzzy
     width=30
@@ -121,25 +122,67 @@ let
       exit 0
     fi
 
-    if [ "$mode" = menu ]; then
-      # Glyphes Nerd Font : portable, duplication, deux écrans côte à côte, écran seul.
-      entrees="󰌢   Écran du PC uniquement
-󰆏   Dupliquer
-󰍺   Étendre
-󰍹   Deuxième écran uniquement"
-      lignes=4
-      if [ "$interne_mort" = 1 ]; then
-        entrees=$(printf '%s\n' "$entrees" | tail -n +2)
-        lignes=3
-      fi
-      choix=$(printf '%s\n' "$entrees" | fuzzel --config "${menuIni}" --dmenu --lines "$lignes") || exit 0
-      case "$choix" in
-        *"Écran du PC uniquement")    mode=principal ;;
-        *"Dupliquer")                 mode=dupliquer ;;
-        *"Étendre")                   mode=etendre ;;
-        *"Deuxième écran uniquement") mode=externe ;;
-        *) exit 0 ;;
+    # Glyphes Nerd Font : portable, duplication, deux écrans côte à côte, écran seul.
+    ligne_mode() {
+      case "$1" in
+        principal) printf '󰌢   Écran du PC uniquement' ;;
+        dupliquer) printf '󰆏   Dupliquer' ;;
+        etendre)   printf '󰍺   Étendre' ;;
+        externe)   printf '󰍹   Deuxième écran uniquement' ;;
       esac
+    }
+
+    # Mode en cours, lu sur l'état réel des sorties : un écran qui en recopie un autre, le principal
+    # éteint, tous les secondaires éteints, ou rien de tout ça — le bureau est étendu.
+    etat_courant() {
+      if printf '%s' "$etat" | jq -e 'any(.[]; .mirrorOf != "none")' >/dev/null 2>&1; then
+        echo dupliquer; return
+      fi
+      if [ "$(eteint "$principal")" = true ]; then
+        echo externe; return
+      fi
+      for s in $secondaires; do
+        if [ "$(eteint "$s")" = false ]; then echo etendre; return; fi
+      done
+      echo principal
+    }
+    eteint() {
+      printf '%s' "$etat" | jq -r --arg n "$1" '[.[] | select(.name==$n) | .disabled] | first // false'
+    }
+    libelle() {
+      case "$1" in
+        principal) echo "écran du PC seul" ;;
+        dupliquer) echo "duplication" ;;
+        etendre)   echo "bureau étendu" ;;
+        externe)   echo "deuxième écran seul" ;;
+      esac
+    }
+
+    if [ "$mode" = menu ]; then
+      cles="principal dupliquer etendre externe"
+      if [ "$interne_mort" = 1 ]; then
+        cles="dupliquer etendre externe"
+      fi
+
+      actuel=$(etat_courant)
+      entrees=""
+      lignes=0
+      index=0
+      for k in $cles; do
+        entrees="$entrees$(ligne_mode "$k")
+"
+        if [ "$k" = "$actuel" ]; then index=$lignes; fi
+        lignes=$((lignes + 1))
+      done
+
+      choix=$(printf '%s' "$entrees" | fuzzel --config "${menuIni}" --dmenu --lines "$lignes" \
+        --mesg "Mode actuel : $(libelle "$actuel")" --select-index "$index") || exit 0
+
+      mode=""
+      for k in $cles; do
+        if [ "$choix" = "$(ligne_mode "$k")" ]; then mode="$k"; fi
+      done
+      if [ -z "$mode" ]; then exit 0; fi
     fi
 
     if [ -z "$principal" ]; then
