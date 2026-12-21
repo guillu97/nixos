@@ -9,7 +9,7 @@
 { config, lib, pkgs, ... }:
 
 let
-  outils = lib.makeBinPath (with pkgs; [ hyprland jq fuzzel libnotify coreutils ]);
+  outils = lib.makeBinPath (with pkgs; [ hyprland jq fuzzel libnotify coreutils procps wtype ]);
 
   c = config.lib.stylix.colors;
   accent = config.bureau.accent;
@@ -50,6 +50,18 @@ let
     [border]
     width=2
     radius=14
+
+    # Super + P (Mod4) pendant que le menu est ouvert descend d'un cran et boucle, comme Windows + P.
+    # Le raccourci Hyprland est non consommant (hyprland.nix) pour que la touche arrive jusqu'ici.
+    # Une combinaison ne peut viser qu'une action : libérer les variantes sans bouclage d'abord.
+    [key-bindings]
+    next=none
+    prev=none
+    # Control+n est la touche que le script envoie quand on rappuie sur Super + P. Hyprland n'a
+    # aucun raccourci dessus, donc pas de boucle. Les deux formes sont déclarées parce qu'on ne
+    # sait pas si le Super encore enfoncé se mélange au clavier virtuel de wtype.
+    next-with-wrap=Down Control+n Mod4+Control+n
+    prev-with-wrap=Up Control+p Mod4+Control+p
   '';
 
   ecrans = pkgs.writeShellScriptBin "ecrans" ''
@@ -100,6 +112,14 @@ let
     }
 
     mode=''${1:-menu}
+
+    # Menu déjà ouvert : rappuyer sur Super + P descend d'un cran et boucle, comme Windows + P.
+    # Le raccourci Hyprland reste consommant (rien ne part dans la fenêtre au premier plan), donc
+    # c'est ici qu'on relaie la touche à fuzzel, via un clavier virtuel.
+    if [ "$mode" = menu ] && pgrep -x fuzzel >/dev/null 2>&1; then
+      wtype -M ctrl -k n -m ctrl
+      exit 0
+    fi
 
     if [ "$mode" = menu ]; then
       # Glyphes Nerd Font : portable, duplication, deux écrans côte à côte, écran seul.
