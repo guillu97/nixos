@@ -138,6 +138,10 @@ in
       -- Super + P : menu des écrans, comme Windows + P (voir ecrans.nix). Pseudo-tuilage : Super + Maj + P.
       hl.bind(mod .. " + P",         hl.dsp.exec_cmd("ecrans"))
       hl.bind(mod .. " + SHIFT + P", hl.dsp.window.pseudo())
+      -- Écran verrouillé : le menu serait invisible (la surface de verrouillage couvre tout et garde
+      -- le clavier). Ce raccourci-ci applique directement le mode suivant, sans rien afficher —
+      -- à l'aveugle, on appuie jusqu'à voir le verrouillage. « locked » le laisse passer.
+      hl.bind(mod .. " + CTRL + P", hl.dsp.exec_cmd("ecrans suivant"), { locked = true })
       hl.bind(mod .. " + J", hl.dsp.layout("togglesplit"))
       hl.bind(mod .. " + SHIFT + E", hl.dsp.exit())
       hl.bind(mod .. " + left",  hl.dsp.focus({ direction = "left" }))

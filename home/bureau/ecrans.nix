@@ -1,6 +1,6 @@
 # Écrans : l'équivalent du Windows + P de Windows, sur Super + P (raccourci posé dans hyprland.nix).
 # Sans argument, `ecrans` ouvre un menu fuzzel à quatre choix ; sinon il applique directement un mode :
-#   ecrans principal | dupliquer | etendre | externe
+#   ecrans principal | dupliquer | etendre | externe | suivant
 # « principal » est l'écran intégré du portable (eDP/LVDS/DSI) ; à défaut, la première sortie branchée.
 # Les sorties HEADLESS (écran virtuel de Sunshine sur le fixe) sont ignorées, le menu ne doit pas y toucher.
 # Le mode appliqué à l'ouverture de session est `bureau.modeEcran`, réglé par machine dans hosts/<machine>/.
@@ -158,11 +158,28 @@ let
       esac
     }
 
+    cles="principal dupliquer etendre externe"
+    if [ "$interne_mort" = 1 ]; then
+      cles="dupliquer etendre externe"
+    fi
+
+    # `suivant` applique directement le mode d'après, sans rien afficher : c'est le seul geste qui
+    # garde un sens sur l'écran de verrouillage, où la surface de verrouillage masque tout et
+    # garde le clavier. À l'aveugle, on appuie jusqu'à voir quelque chose.
+    if [ "$mode" = suivant ]; then
+      actuel=$(etat_courant)
+      premier=""
+      prendre=0
+      mode=""
+      for k in $cles; do
+        if [ -z "$premier" ]; then premier="$k"; fi
+        if [ "$prendre" = 1 ]; then mode="$k"; prendre=0; fi
+        if [ "$k" = "$actuel" ]; then prendre=1; fi
+      done
+      if [ -z "$mode" ]; then mode="$premier"; fi
+    fi
+
     if [ "$mode" = menu ]; then
-      cles="principal dupliquer etendre externe"
-      if [ "$interne_mort" = 1 ]; then
-        cles="dupliquer etendre externe"
-      fi
 
       actuel=$(etat_courant)
       entrees=""
@@ -224,7 +241,7 @@ let
         prevenir "Deuxième écran uniquement."
         ;;
       *)
-        echo "Usage : ecrans [principal|dupliquer|etendre|externe]" >&2
+        echo "Usage : ecrans [principal|dupliquer|etendre|externe|suivant]" >&2
         exit 2
         ;;
     esac
